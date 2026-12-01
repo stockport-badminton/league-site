@@ -70,6 +70,16 @@ describe('getWithdrawalImpact', () => {
   it('returns null for an unknown team', async () => {
     expect(await League.getWithdrawalImpact(999999)).toBeNull();
   });
+
+  // Where the squad could be moved: the club's other teams that still play.
+  it('lists the club\'s other teams, not itself and not withdrawn ones', async () => {
+    await run(`INSERT INTO team (id, name, club, venue, rank, withdrawn)
+      SELECT 1003, 'Gone A', club, venue, 1, now() FROM team WHERE id = ${T}`);
+    const ids = (await League.getWithdrawalImpact(T)).otherTeams.map(t => t.id);
+    expect(ids).toContain(OPP);
+    expect(ids).not.toContain(T);
+    expect(ids).not.toContain(1003);
+  });
 });
 
 describe('withdrawTeam', () => {

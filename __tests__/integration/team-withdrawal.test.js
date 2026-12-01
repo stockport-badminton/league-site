@@ -69,6 +69,10 @@ const IMPACT = {
   outstandingFixtures: 11,
   recordedFixtures: 3,
   players: 8,
+  otherTeams: [
+    { id: 59, name: 'Parrswood A', divisionName: 'Division 1' },
+    { id: 60, name: 'Parrswood B', divisionName: 'Division 2' },
+  ],
 };
 
 beforeEach(() => {
@@ -84,6 +88,10 @@ beforeEach(() => {
   });
   League.reinstateTeam.mockResolvedValue({
     teamId: 61, name: 'Parrswood C', division: 3, restoredFixtures: [7301, 7344],
+  });
+  Roster.moveSquad.mockResolvedValue({
+    from: 'Parrswood C', to: 'Parrswood B', toTeamId: 60,
+    moved: [{ playerId: 201, name: 'Ann Example', rank: 99 }, { playerId: 202, name: 'Bob Example', rank: 99 }],
   });
   Roster.releasePlayer.mockImplementation(id =>
     Promise.resolve({ playerId: id, name: 'Player ' + id, from: 'Parrswood C' }));
@@ -121,9 +129,24 @@ describe('GET /admin/teams/:id/withdraw — the confirmation page', () => {
     const res = await request(app).get('/admin/teams/61/withdraw');
     expect(res.text).toContain('No Club / No Team');
     expect(res.text).toMatch(/cannot be undone/);
-    // Off by default.
-    expect(res.text).toMatch(/name="releasePlayers"[^>]*>/);
-    expect(res.text).not.toMatch(/name="releasePlayers"[^>]*checked/);
+    // Leaving them where they are is the default; neither move nor release is.
+    expect(res.text).toMatch(/name="players" id="playersLeave" value="leave" checked/);
+    expect(res.text).not.toMatch(/value="move" checked/);
+    expect(res.text).not.toMatch(/value="release" checked/);
+  });
+
+  it('offers the club\'s other teams to move the squad to', async () => {
+    const res = await request(app).get('/admin/teams/61/withdraw');
+    expect(res.text).toMatch(/Move them to another Parrswood team/);
+    expect(res.text).toMatch(/<option value="59">Parrswood A \(Division 1\)<\/option>/);
+    expect(res.text).toMatch(/<option value="60">Parrswood B \(Division 2\)<\/option>/);
+  });
+
+  it('does not offer a move when the club has no other team', async () => {
+    League.getWithdrawalImpact.mockResolvedValue({ ...IMPACT, otherTeams: [] });
+    const res = await request(app).get('/admin/teams/61/withdraw');
+    expect(res.text).not.toMatch(/value="move"/);
+    expect(res.text).toMatch(/value="release"/);
   });
 
   it('404s an unknown team', async () => {
@@ -172,13 +195,53 @@ describe('POST /admin/teams/:id/withdraw', () => {
 
   it('releases the players through Roster.releasePlayer when asked, not by hand', async () => {
     const res = await request(app).post('/admin/teams/61/withdraw').type('form')
-      .send({ confirm: 'yes', releasePlayers: 'yes' });
+      .send({ confirm: 'yes', players: 'release' });
 
     expect(res.status).toBe(200);
     // Roster owns the rank renumbering of the list they leave; renumbering anywhere
     // else is what left teams ranked 1, 2, 4, 6.
     expect(Roster.releasePlayer.mock.calls.map(c => c[0])).toEqual([201, 202, 203]);
     expect(res.text).toMatch(/3<\/strong>\s*players released/);
+  });
+
+  it('moves the squad to the chosen team, after withdrawing, through Roster.moveSquad', async () => {
+    const res = await request(app).post('/admin/teams/61/withdraw').type('form')
+      .send({ confirm: 'yes', players: 'move', moveTo: '60' });
+
+    expect(res.status).toBe(200);
+    expect(Roster.moveSquad).toHaveBeenCalledWith(61, 60);
+    expect(League.withdrawTeam.mock.invocationCallOrder[0])
+      .toBeLessThan(Roster.moveSquad.mock.invocationCallOrder[0]);
+    expect(Roster.releasePlayer).not.toHaveBeenCalled();
+    expect(res.text).toMatch(/2<\/strong>\s*players moved to\s*Parrswood B as reserves/);
+    expect(res.text).toContain('Ann Example, Bob Example');
+  });
+
+  it('refuses a move with no team chosen before withdrawing anything, keeping what was entered', async () => {
+    const res = await request(app).post('/admin/teams/61/withdraw').type('form')
+      .send({ confirm: 'yes', players: 'move', moveTo: '', reason: 'folded' });
+
+    expect(res.status).toBe(400);
+    expect(res.text).toMatch(/Choose which Parrswood team/);
+    expect(League.withdrawTeam).not.toHaveBeenCalled();
+    expect(Roster.moveSquad).not.toHaveBeenCalled();
+    expect(res.text).toMatch(/value="move" checked/);
+    expect(res.text).toMatch(/value="folded"/);
+  });
+
+  it('refuses a team that is not one of the club\'s others', async () => {
+    const res = await request(app).post('/admin/teams/61/withdraw').type('form')
+      .send({ confirm: 'yes', players: 'move', moveTo: '999' });
+    expect(res.status).toBe(400);
+    expect(League.withdrawTeam).not.toHaveBeenCalled();
+  });
+
+  it('keeps the chosen team selected when the confirmation box was missed', async () => {
+    const res = await request(app).post('/admin/teams/61/withdraw').type('form')
+      .send({ players: 'move', moveTo: '60' });
+    expect(res.status).toBe(400);
+    expect(res.text).toMatch(/<option value="60" selected>/);
+    expect(res.text).toMatch(/value="move" checked/);
   });
 
   it('surfaces a second attempt as a conflict rather than withdrawing again', async () => {

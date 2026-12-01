@@ -22,7 +22,13 @@
     </li>
     <li>Recorded results left untouched.</li>
     <li>
-      <% if (result.released && result.released.length) { %>
+      <% if (result.moved && result.moved.moved.length) { %>
+        <strong><%= result.moved.moved.length %></strong>
+        player<%= result.moved.moved.length === 1 ? '' : 's' %> moved to
+        <%= result.moved.to %> as reserves:
+        <%= result.moved.moved.map(function(r){ return r.name; }).join(', ') %>.
+        <em>Reinstate will not move them back.</em>
+      <% } else if (result.released && result.released.length) { %>
         <strong><%= result.released.length %></strong>
         player<%= result.released.length === 1 ? '' : 's' %> released to No Club / No Team:
         <%= result.released.map(function(r){ return r.name; }).join(', ') %>.

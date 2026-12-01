@@ -456,6 +456,66 @@ exports.releasePlayer = async function(playerId) {
   })
 }
 
+// Moves a whole squad to another team in the same club: the "move them to …" choice
+// when a team is withdrawn. Everyone lands at the end of the destination's reserves,
+// per gender, in the order they held (nominated first, then reserves), so the club
+// decides who is promoted rather than this guessing. One transaction, so a failure
+// leaves the squad where it was.
+//
+// Same club only. Across clubs it would be a transfer of every player at once, which
+// nobody has asked for and which the roster pages gate separately. A withdrawn
+// destination and the No Team sentinel are refused, since either would leave the
+// players somewhere that doesn't play.
+/** @param {number} sourceTeamId @param {number} destTeamId */
+exports.moveSquad = async function(sourceTeamId, destTeamId) {
+  return db.withTransaction(async (conn, trx) => {
+    const teams = await trx.selectFrom('team').select(['id', 'name', 'club', 'withdrawn'])
+      .where('id', 'in', [Number(sourceTeamId), Number(destTeamId)]).forUpdate().execute()
+    const source = teams.find(t => t.id === Number(sourceTeamId))
+    const dest = teams.find(t => t.id === Number(destTeamId))
+    if (!source || !dest) throw httpError('No such team', 404)
+    if (source.id === dest.id) throw httpError('A team cannot move its players to itself.', 409)
+    if (dest.id === NO_TEAM_ID) throw httpError('Use release to park players on No Team.', 409)
+    if (dest.club !== source.club) throw httpError(dest.name + ' is not in the same club as ' + source.name + '.', 409)
+    if (dest.withdrawn) throw httpError(dest.name + ' is withdrawn.', 409)
+
+    const squad = await trx.selectFrom('player')
+      .select(eb => ['player.id', 'player.gender', fullName(eb).as('name')])
+      .where('player.team', '=', source.id)
+      .orderBy('player.gender').orderBy('player.rank', ob => ob.asc().nullsLast()).orderBy('player.id')
+      .execute()
+    if (!squad.length) return { from: source.name, to: dest.name, toTeamId: dest.id, moved: [] }
+
+    /** @type {Map<string, number>} */
+    const next = new Map()
+    for (const gender of new Set(squad.map(p => /** @type {string} */ (p.gender)))) {
+      next.set(gender, await nextRank(trx, dest.id, gender, 'reserve'))
+    }
+    const moved = squad.map(p => {
+      const gender = /** @type {string} */ (p.gender)
+      const rank = /** @type {number} */ (next.get(gender))
+      next.set(gender, rank + 1)
+      return { id: Number(p.id), rank, name: /** @type {string} */ (p.name) }
+    })
+
+    await trx.updateTable('player').set({ team: dest.id, club: dest.club })
+      .where('id', 'in', moved.map(m => m.id)).execute()
+    await applyRanks(trx, moved)
+
+    return {
+      from: source.name, to: dest.name, toTeamId: dest.id,
+      moved: moved.map(m => ({ playerId: m.id, name: m.name, rank: m.rank })),
+    }
+  })
+}
+
+/** @param {string} message @param {number} status */
+function httpError(message, status) {
+  const err = /** @type {Error & { status?: number }} */ (new Error(message))
+  err.status = status
+  return err
+}
+
 // Adds a player to a team as its next reserve — the shared tail of "create a new
 // player" and "adopt an unattached one". Returns the rank assigned.
 /** @param {number} playerId @param {number} teamId @param {string} section */

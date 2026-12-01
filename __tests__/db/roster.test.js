@@ -213,6 +213,57 @@ describe('movePlayer', () => {
   });
 });
 
+describe('moveSquad', () => {
+  const C = 1003;
+  beforeEach(() => run(`INSERT INTO team (id, name, club, venue, rank) VALUES (${C}, 'Scratch C', ${CLUB}, ${VENUE}, 1)`));
+  // A second same-club team's players, which players() would put in OTHER_CLUB.
+  const onC = (gender, ranks) => Promise.all(Object.entries(ranks).map(([n, rank]) =>
+    run('INSERT INTO player (id, first_name, family_name, gender, club, team, rank) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [P(Number(n)), 'Test', `Player${n}`, gender, CLUB, C, rank])));
+
+  it('appends the whole squad to the destination reserves, per gender, nominated first', async () => {
+    await players(A, 'Male', { 7: 2, 8: 1, 9: 99 });
+    await players(A, 'Female', { 21: 1, 22: 99 });
+    await onC('Male', { 1: 1, 2: 99 });
+    await onC('Female', { 30: 1 });
+
+    const result = await Roster.moveSquad(A, C);
+
+    expect(await ranks(A, 'Male')).toEqual({});
+    expect(await ranks(A, 'Female')).toEqual({});
+    // C's own players keep their places; the movers follow its last reserve in their old order.
+    expect(await ranks(C, 'Male')).toEqual({ 1: 1, 2: 99, 8: 100, 7: 101, 9: 102 });
+    expect(await ranks(C, 'Female')).toEqual({ 30: 1, 21: 99, 22: 100 });
+    expect(result).toMatchObject({ from: 'Scratch A', to: 'Scratch C', toTeamId: C });
+    expect(result.moved.map(m => m.name)).toEqual(
+      ['Test Player21', 'Test Player22', 'Test Player8', 'Test Player7', 'Test Player9']);
+    const clubs = await run('SELECT DISTINCT club FROM player WHERE id = ANY(?::int[])', [ids([7, 8, 9, 21, 22])]);
+    expect(clubs).toEqual([{ club: CLUB }]);
+  });
+
+  it('refuses a team in another club and moves nobody', async () => {
+    await players(A, 'Male', { 7: 1 });
+    await expect(Roster.moveSquad(A, B)).rejects.toMatchObject({ status: 409 });
+    expect(await ranks(A, 'Male')).toEqual({ 7: 1 });
+  });
+
+  it('refuses a withdrawn destination', async () => {
+    await players(A, 'Male', { 7: 1 });
+    await run(`UPDATE team SET withdrawn = now() WHERE id = ${C}`);
+    await expect(Roster.moveSquad(A, C)).rejects.toMatchObject({ status: 409, message: 'Scratch C is withdrawn.' });
+    expect(await ranks(A, 'Male')).toEqual({ 7: 1 });
+  });
+
+  it('refuses the team itself, and 404s an unknown one', async () => {
+    await expect(Roster.moveSquad(A, A)).rejects.toMatchObject({ status: 409 });
+    await expect(Roster.moveSquad(A, 999999)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('moves nothing, and says so, for an empty squad', async () => {
+    expect((await Roster.moveSquad(A, C)).moved).toEqual([]);
+  });
+});
+
 describe('releasePlayer', () => {
   it('parks the player on the No Club / No Team sentinel and compacts the old team', async () => {
     await players(A, 'Male', { 7: 1, 5: 2, 9: 3 });

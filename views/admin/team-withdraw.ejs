@@ -69,25 +69,59 @@
       <div class="form-group" style="max-width:40em">
         <label for="reason">Reason (optional, recorded against the team)</label>
         <input type="text" class="form-control" id="reason" name="reason"
-               maxlength="200" placeholder="e.g. folded mid-season, no players available">
+               maxlength="200" placeholder="e.g. folded mid-season, no players available"
+               value="<%= data.reason || '' %>">
       </div>
 
       <% if (impact.players > 0) { %>
-        <div class="form-check mb-3">
-          <input class="form-check-input" type="checkbox" id="releasePlayers"
-                 name="releasePlayers" value="yes">
-          <label class="form-check-label" for="releasePlayers">
-            Also release the <%= impact.players %> registered player<%= impact.players === 1 ? '' : 's' %>
-            to No Club / No Team.
-            <small class="form-text text-danger">
-              <strong>This part cannot be undone.</strong> Reinstating the team will not put
-              them back, because nothing records which team they were in. Leave it unticked
-              and move them yourself from
-              <a href="/manage-players" target="_blank">Team Management</a> if the club wants
-              them in its other teams.
-            </small>
-          </label>
-        </div>
+        <%
+          var others = impact.otherTeams || [];
+          var choice = data.players || 'leave';
+          if (choice === 'move' && !others.length) choice = 'leave';
+          var plural = impact.players === 1 ? '' : 's';
+        %>
+        <fieldset class="mb-3" style="max-width:40em">
+          <legend class="h5">The <%= impact.players %> registered player<%= plural %></legend>
+
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="radio" name="players" id="playersLeave" value="leave"<%= choice === 'leave' ? ' checked' : '' %>>
+            <label class="form-check-label" for="playersLeave">
+              Leave them on <%= t.name %>.
+              <small class="form-text text-muted">Reinstating the team brings it back with
+              the same squad. You can still move them later from
+              <a href="/manage-players" target="_blank">Team Management</a>.</small>
+            </label>
+          </div>
+
+          <% if (others.length) { %>
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="radio" name="players" id="playersMove" value="move"<%= choice === 'move' ? ' checked' : '' %>>
+              <label class="form-check-label" for="playersMove">
+                Move them to another <%= t.clubName %> team, as reserves:
+              </label>
+              <select class="form-control form-control-sm mt-1" id="moveTo" name="moveTo" aria-label="Team to move the players to">
+                <option value="">Choose a team…</option>
+                <% others.forEach(function (o) { %>
+                  <option value="<%= o.id %>"<%= String(data.moveTo) === String(o.id) ? ' selected' : '' %>><%= o.name %><%= o.divisionName ? ' (' + o.divisionName + ')' : '' %></option>
+                <% }) %>
+              </select>
+              <small class="form-text text-muted">They join the end of that team's reserves, in
+              their current order, so the club decides who gets promoted. Reinstating
+              <%= t.name %> does <strong>not</strong> move them back.</small>
+            </div>
+          <% } %>
+
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="radio" name="players" id="playersRelease" value="release"<%= choice === 'release' ? ' checked' : '' %>>
+            <label class="form-check-label" for="playersRelease">
+              Release them to No Club / No Team.
+              <small class="form-text text-danger">
+                <strong>This part cannot be undone.</strong> Reinstating the team will not put
+                them back, because nothing records which team they were in.
+              </small>
+            </label>
+          </div>
+        </fieldset>
       <% } %>
 
       <div class="form-check mb-3">

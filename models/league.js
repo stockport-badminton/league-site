@@ -3,6 +3,7 @@ var db = require('../db_connect.js');
 var seasonModel = require('./season');
 const { sql } = require('kysely');
 const { kysely, decrypt } = require('../db');
+const config = require('../config');
 
 // REARCH-01: on the typed query layer. The three standings queries are typed `sql`
 // templates — their SQL kept as it was (Nov 2026), since a nested UNION ALL rebuilt as
@@ -292,12 +293,25 @@ exports.getWithdrawalImpact = async function(teamId) {
   const players = await kysely.selectFrom('player').select(eb => eb.fn.countAll().as('players'))
     .where('team', '=', teamId).executeTakeFirst()
 
+  // Where the squad could go instead: the club's other teams that still play. Roster.moveSquad
+  // applies the same rules, so this list is a convenience, not the guard.
+  const otherTeams = team.clubId == null ? [] : await kysely.selectFrom('team')
+    .leftJoin('division', 'division.id', 'team.division')
+    .select(['team.id', 'team.name', 'division.name as divisionName'])
+    .where('team.club', '=', team.clubId)
+    .where('team.id', '!=', teamId)
+    .where('team.id', '!=', config.NO_TEAM_ID)
+    .where('team.withdrawn', 'is', null)
+    .orderBy('team.name')
+    .execute()
+
   return {
     team,
     season: season,
     outstandingFixtures: Number((counts && counts.outstanding) || 0),
     recordedFixtures: Number((counts && counts.recorded) || 0),
-    players: Number((players && players.players) || 0)
+    players: Number((players && players.players) || 0),
+    otherTeams: otherTeams.map(t => ({ ...t, id: Number(t.id) })),
   }
 }
 

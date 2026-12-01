@@ -407,19 +407,34 @@ exports.admin_team_move = async function(req, res, next) {
 // `admin_team_reinstate` undoes it.
 // ---------------------------------------------------------------------------
 
+// What to do with the squad: leave it on the withdrawn team (the default, and the only
+// choice Reinstate fully undoes), move it to another of the club's teams, or release it
+// to No Club / No Team. `releasePlayers=yes` is the checkbox this replaced.
+function squadChoice(body) {
+  const b = body || {};
+  if (b.players === 'move' || b.players === 'release') return b.players;
+  if (b.releasePlayers === 'yes') return 'release';
+  return 'leave';
+}
+
+function renderWithdrawForm(req, res, impact, error, data) {
+  res.render('admin/team-withdraw', {
+    static_path: '/static',
+    pageTitle: 'Withdraw ' + impact.team.name,
+    pageDescription: 'Withdraw a team from the league',
+    user: req.user,
+    impact,
+    error,
+    data: data || {},
+    canonical: canonicalFor(req)
+  });
+}
+
 exports.admin_team_withdrawForm = async function(req, res, next) {
   try {
     const impact = await League.getWithdrawalImpact(req.params.id);
     if (!impact) return res.status(404).send('Not found');
-    res.render('admin/team-withdraw', {
-      static_path: '/static',
-      pageTitle: 'Withdraw ' + impact.team.name,
-      pageDescription: 'Withdraw a team from the league',
-      user: req.user,
-      impact,
-      error: null,
-      canonical: canonicalFor(req)
-    });
+    renderWithdrawForm(req, res, impact, null);
   } catch (err) {
     next(err);
   }
@@ -429,31 +444,38 @@ exports.admin_team_withdraw = async function(req, res, next) {
   try {
     const impact = await League.getWithdrawalImpact(req.params.id);
     if (!impact) return res.status(404).send('Not found');
+    const choice = squadChoice(req.body);
+    const data = { ...req.body, players: choice };
 
     // The confirmation is a real gate, not decoration: the POST is what voids fixtures,
     // so a bare curl or a double-submitted form must not be enough.
     if (req.body.confirm !== 'yes') {
       res.status(400);
-      return res.render('admin/team-withdraw', {
-        static_path: '/static',
-        pageTitle: 'Withdraw ' + impact.team.name,
-        pageDescription: 'Withdraw a team from the league',
-        user: req.user,
-        impact,
-        error: 'Tick the confirmation box to withdraw ' + impact.team.name + '.',
-        canonical: canonicalFor(req)
-      });
+      return renderWithdrawForm(req, res, impact,
+        'Tick the confirmation box to withdraw ' + impact.team.name + '.', data);
+    }
+
+    // Checked before anything is written, so a bad choice can't leave the team
+    // withdrawn with its squad stranded. Roster.moveSquad checks again in its own
+    // transaction.
+    const moveTo = Number(req.body.moveTo);
+    if (choice === 'move' && !(impact.otherTeams || []).some(t => Number(t.id) === moveTo)) {
+      res.status(400);
+      return renderWithdrawForm(req, res, impact,
+        'Choose which ' + (impact.team.clubName || 'club') + ' team the players should move to.', data);
     }
 
     const result = await League.withdrawTeam(req.params.id, { reason: req.body.reason });
 
-    // Releasing the players is the one part that cannot be undone — reinstating the
-    // team cannot put them back, because nothing records which team they were in. So it
-    // is opt-in, off by default, and goes through Roster.releasePlayer so the rank
-    // renumbering of the list they leave is done by the code that owns it. Doing it
-    // here, one player at a time, is what Neil did by hand for Parrswood C.
+    // Moving or releasing the players is the part Reinstate cannot undo, because nothing
+    // records which team they were in. So both are opt-in, and both go through Roster,
+    // which owns the rank renumbering. Releasing one at a time is what Neil did by hand
+    // for Parrswood C.
     result.released = [];
-    if (req.body.releasePlayers === 'yes') {
+    result.moved = null;
+    if (choice === 'move') {
+      result.moved = await Roster.moveSquad(Number(req.params.id), moveTo);
+    } else if (choice === 'release') {
       const playerIds = await League.getTeamPlayerIds(req.params.id);
       for (const playerId of playerIds) {
         result.released.push(await Roster.releasePlayer(playerId));
