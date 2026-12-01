@@ -102,17 +102,19 @@ beforeEach(() => {
 });
 
 describe('GET /admin/teams/:id/withdraw — the confirmation page', () => {
-  it('spells out what happens to the outstanding fixtures before anything is written', async () => {
+  it('spells out that the whole season is voided, results included, before anything is written', async () => {
     const res = await request(app).get('/admin/teams/61/withdraw');
 
     expect(res.status).toBe(200);
     expect(res.text).toContain('Withdraw Parrswood C');
     // The counts, so the person doing it can see the size of what they are about to do.
     expect(res.text).toMatch(/Fixtures still to play this season[\s\S]*?11/);
-    expect(res.text).toMatch(/Results already recorded this season[\s\S]*?3/);
-    // The answer, named: void, not conceded and not deleted.
-    expect(res.text).toMatch(/marked\s*<code>void<\/code>/);
-    expect(res.text).toMatch(/not conceded and not\s*\n?\s*deleted/);
+    expect(res.text).toMatch(/Results recorded this season[\s\S]*?3/);
+    // The answer, named: all 14 void, results included; not conceded and not deleted.
+    expect(res.text).toMatch(/All 14 of this season's\s*fixtures will be marked <code>void<\/code>/);
+    expect(res.text).toMatch(/3 results\s*already recorded and the 11 still to play/);
+    expect(res.text).toMatch(/Not conceded and not deleted/);
+    expect(res.text).toMatch(/also leave player statistics/);
     // And the effect on everyone else's position.
     expect(res.text).toMatch(/can<\/em>\s*change where other teams finish/);
     // Nothing was written by rendering the page.
@@ -183,9 +185,8 @@ describe('POST /admin/teams/:id/withdraw', () => {
     expect(res.status).toBe(200);
     expect(League.withdrawTeam).toHaveBeenCalledWith('61', { reason: 'folded mid-season' });
     expect(res.text).toContain('Parrswood C withdrawn');
-    expect(res.text).toMatch(/2<\/strong>\s*outstanding fixture/);
+    expect(res.text).toMatch(/2<\/strong>\s*fixtures this season marked\s*<code>void<\/code>, results included/);
     expect(res.text).toContain('7301, 7344');
-    expect(res.text).toMatch(/Recorded results left untouched/);
   });
 
   it('leaves the players alone unless asked', async () => {

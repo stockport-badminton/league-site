@@ -13,14 +13,13 @@
   <ul>
     <li>
       <strong><%= result.voidedFixtures.length %></strong>
-      outstanding fixture<%= result.voidedFixtures.length === 1 ? '' : 's' %> marked
-      <code>void</code>&mdash; nothing awarded to anybody.
+      fixture<%= result.voidedFixtures.length === 1 ? '' : 's' %> this season marked
+      <code>void</code>, results included &mdash; nothing awarded to anybody.
       <% if (result.voidedFixtures.length) { %>
         <small class="text-muted">(fixture
         <%= result.voidedFixtures.slice(0, 40).join(', ') %><%= result.voidedFixtures.length > 40 ? ', …' : '' %>)</small>
       <% } %>
     </li>
-    <li>Recorded results left untouched.</li>
     <li>
       <% if (result.moved && result.moved.moved.length) { %>
         <strong><%= result.moved.moved.length %></strong>
@@ -42,8 +41,8 @@
 
   <p>
     Made a mistake? <strong>Reinstate</strong> on
-    <a href="/admin/teams">Team Admin</a> puts the team back in its division and un-voids
-    exactly those fixtures.
+    <a href="/admin/teams">Team Admin</a> puts the team back in its division and returns
+    exactly those fixtures to what they were.
   </p>
 
   <a class="btn btn-primary" href="/admin/teams">Back to Team Admin</a>

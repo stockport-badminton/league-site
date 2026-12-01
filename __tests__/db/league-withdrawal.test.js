@@ -37,33 +37,38 @@ beforeEach(async () => {
     `INSERT INTO fixture (id, "homeTeam", "awayTeam", date, status, "homeScore", "awayScore")
      VALUES (?, ?, ?, date_trunc('day', now()) + make_interval(days => ?), ?, ?, ?)`,
     [n, T, OPP, days, status, home, away]);
-  F = { outstanding: 1001, blank: 1002, complete: 1003, rearranged: 1004, oldVoid: 1005 };
+  F = { outstanding: 1001, blank: 1002, complete: 1003, rearranged: 1004, oldVoid: 1005,
+    rearranging: 1006, conceded: 1007 };
   await fixture(F.outstanding, 'outstanding');
   await fixture(F.blank, 'outstanding', null, null, 14);   // '' is refused by fixture_status_check now
   await fixture(F.complete, 'complete', 10, 8, -7);
   await fixture(F.rearranged, 'rearranged');
   await fixture(F.oldVoid, 'void');
+  await fixture(F.rearranging, 'rearranging', null, null, -3);
+  await fixture(F.conceded, 'conceded', 18, 0, -14);
   await run(`INSERT INTO player (id, first_name, family_name, gender, club, team, rank) VALUES
     (10001, 'Test', 'One', 'Male', ${club.id}, ${T}, 1), (10002, 'Test', 'Two', 'Female', ${club.id}, ${T}, 1)`);
 });
 
 const statuses = async () => Object.fromEntries((await run(
-  `SELECT id, status FROM fixture WHERE id BETWEEN 1001 AND 1005 ORDER BY id`)).map(r => [r.id, r.status]));
+  `SELECT id, status FROM fixture WHERE id BETWEEN 1001 AND 1007 ORDER BY id`)).map(r => [r.id, r.status]));
 const team = async () => (await run(`SELECT division, "divRank", withdrawn IS NOT NULL AS withdrawn,
-  "withdrawnDivision", "withdrawnReason", "withdrawnFixtures" FROM team WHERE id = ?`, [T]))[0];
+  "withdrawnDivision", "withdrawnReason", "withdrawnFixtures", "withdrawnFixtureStatus" FROM team WHERE id = ?`, [T]))[0];
 
 describe('getWithdrawalImpact', () => {
-  it('counts outstanding and recorded fixtures separately, and the players, and writes nothing', async () => {
+  // Racketeers A, 1 Dec 2026: "9 results" was 3 results plus 3 rearranged and 3 rearranging.
+  it('counts results and fixtures to play, not rearranged or void rows, and writes nothing', async () => {
     const impact = await League.getWithdrawalImpact(T);
-    expect(impact).toMatchObject({ outstandingFixtures: 2, recordedFixtures: 3, players: 2, season: Season.current() });
+    // results: complete + conceded; to play: outstanding x2 + rearranging.
+    expect(impact).toMatchObject({ outstandingFixtures: 3, recordedFixtures: 2, players: 2, season: Season.current() });
     expect(impact.team).toMatchObject({ id: T, name: 'Withdrawing A', division: DIVISION, withdrawn: null });
     expect((await team()).withdrawn).toBe(false);
   });
 
   // gotcha 1c: an inner join to something optional loses the whole preview.
   it('still previews a team with no fixtures at all', async () => {
-    expect(await League.getWithdrawalImpact(OPP + 0)).toMatchObject({ outstandingFixtures: 2 });
-    await run('DELETE FROM fixture WHERE id BETWEEN 1001 AND 1005');
+    expect(await League.getWithdrawalImpact(OPP + 0)).toMatchObject({ outstandingFixtures: 3 });
+    await run('DELETE FROM fixture WHERE id BETWEEN 1001 AND 1007');
     expect(await League.getWithdrawalImpact(T)).toMatchObject({ outstandingFixtures: 0, recordedFixtures: 0, players: 2 });
   });
 
@@ -83,17 +88,22 @@ describe('getWithdrawalImpact', () => {
 });
 
 describe('withdrawTeam', () => {
-  it('voids only the fixtures with no result, clears and remembers the division, deletes nothing', async () => {
+  it('voids the whole season, results included, but not rearranged rows; remembers each status; deletes nothing', async () => {
     const before = await run('SELECT (SELECT count(*) FROM team)::int AS t, (SELECT count(*) FROM fixture)::int AS f');
     const result = await League.withdrawTeam(T, { reason: 'folded' });
 
     expect(result).toMatchObject({ teamId: T, name: 'Withdrawing A', division: DIVISION, season: Season.current() });
-    expect([...result.voidedFixtures].sort()).toEqual([F.outstanding, F.blank]);
-    expect(await statuses()).toEqual({ [F.outstanding]: 'void', [F.blank]: 'void', [F.complete]: 'complete',
-      [F.rearranged]: 'rearranged', [F.oldVoid]: 'void' });
+    const VOIDED = [F.outstanding, F.blank, F.complete, F.rearranging, F.conceded];
+    expect([...result.voidedFixtures].sort()).toEqual(VOIDED);
+    expect(await statuses()).toEqual({ [F.outstanding]: 'void', [F.blank]: 'void', [F.complete]: 'void',
+      [F.rearranged]: 'rearranged', [F.oldVoid]: 'void', [F.rearranging]: 'void', [F.conceded]: 'void' });
+    // Scores are kept, so Reinstate can put the result back.
+    expect(await run('SELECT "homeScore", "awayScore" FROM fixture WHERE id = ?', [F.complete])).toEqual([{ homeScore: 10, awayScore: 8 }]);
     const t = await team();
     expect(t).toMatchObject({ division: null, withdrawn: true, withdrawnDivision: DIVISION, withdrawnReason: 'folded' });
-    expect([...t.withdrawnFixtures].sort()).toEqual([F.outstanding, F.blank]);
+    expect([...t.withdrawnFixtures].sort()).toEqual(VOIDED);
+    expect(t.withdrawnFixtureStatus).toEqual({ [F.outstanding]: 'outstanding', [F.blank]: 'outstanding',
+      [F.complete]: 'complete', [F.rearranging]: 'rearranging', [F.conceded]: 'conceded' });
     expect(await run('SELECT (SELECT count(*) FROM team)::int AS t, (SELECT count(*) FROM fixture)::int AS f')).toEqual(before);
     expect((await League.getWithdrawnTeams()).map(w => w.id)).toContain(T);
   });
@@ -127,30 +137,42 @@ describe('withdrawTeam', () => {
 });
 
 describe('reinstateTeam', () => {
-  it('puts the team back in its division, at the bottom, and un-voids what it voided', async () => {
+  it('puts the team back in its division, at the bottom, and returns each fixture to what it was', async () => {
     await League.withdrawTeam(T, { reason: 'folded' });
     const [{ max }] = await run('SELECT max("divRank") AS max FROM team WHERE division = ?', [DIVISION]);
     const result = await League.reinstateTeam(T);
 
     expect(result).toMatchObject({ teamId: T, division: DIVISION });
-    expect([...result.restoredFixtures].sort()).toEqual([F.outstanding, F.blank]);
+    expect(result.restoredFixtures).toEqual([F.outstanding, F.blank, F.complete, F.rearranging, F.conceded]);
     expect(await team()).toEqual({ division: DIVISION, divRank: max + 1, withdrawn: false,
-      withdrawnDivision: null, withdrawnReason: null, withdrawnFixtures: null });
-    // Restored as 'outstanding', whatever they held before; the old void stays void.
+      withdrawnDivision: null, withdrawnReason: null, withdrawnFixtures: null, withdrawnFixtureStatus: null });
+    // The old void, which this withdrawal did not void, stays void.
     expect(await statuses()).toEqual({ [F.outstanding]: 'outstanding', [F.blank]: 'outstanding',
-      [F.complete]: 'complete', [F.rearranged]: 'rearranged', [F.oldVoid]: 'void' });
+      [F.complete]: 'complete', [F.rearranged]: 'rearranged', [F.oldVoid]: 'void',
+      [F.rearranging]: 'rearranging', [F.conceded]: 'conceded' });
   });
 
-  it('leaves a voided fixture alone if it has since been given a result', async () => {
+  it('leaves a fixture alone if it is no longer void', async () => {
     await League.withdrawTeam(T, {});
-    await run(`UPDATE fixture SET "homeScore" = 9, "awayScore" = 9 WHERE id = ?`, [F.blank]);
+    await run(`UPDATE fixture SET status = 'complete', "homeScore" = 9, "awayScore" = 9 WHERE id = ?`, [F.blank]);
     const result = await League.reinstateTeam(T);
-    expect(result.restoredFixtures).toEqual([F.outstanding]);
-    expect((await statuses())[F.blank]).toBe('void');
+    expect(result.restoredFixtures).not.toContain(F.blank);
+    expect(await run('SELECT status, "homeScore" FROM fixture WHERE id = ?', [F.blank])).toEqual([{ status: 'complete', homeScore: 9 }]);
+  });
+
+  // Before 041 a withdrawal only voided unplayed fixtures and kept no statuses.
+  it('restores a withdrawal with no status map to outstanding, and only the scoreless', async () => {
+    await League.withdrawTeam(T, {});
+    await run('UPDATE team SET "withdrawnFixtureStatus" = NULL WHERE id = ?', [T]);
+    const result = await League.reinstateTeam(T);
+    expect(result.restoredFixtures).toEqual([F.outstanding, F.blank, F.rearranging]);
+    expect(await statuses()).toMatchObject({ [F.outstanding]: 'outstanding', [F.rearranging]: 'outstanding',
+      [F.complete]: 'void', [F.conceded]: 'void' });
   });
 
   it('touches no fixture when the withdrawal voided none', async () => {
-    await run(`UPDATE fixture SET status = 'complete' WHERE id IN (?, ?)`, [F.outstanding, F.blank]);
+    await run(`UPDATE fixture SET status = 'rearranged' WHERE id IN (?, ?, ?, ?, ?)`,
+      [F.outstanding, F.blank, F.complete, F.rearranging, F.conceded]);
     await League.withdrawTeam(T, {});
     expect((await League.reinstateTeam(T)).restoredFixtures).toEqual([]);
   });

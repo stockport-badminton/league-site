@@ -744,6 +744,7 @@ export interface Team {
   withdrawn: Timestamp | null;
   withdrawnDivision: number | null;
   withdrawnFixtures: number[] | null;
+  withdrawnFixtureStatus: Json | null;
   withdrawnReason: string | null;
 }
 
@@ -768,6 +769,7 @@ export interface TeamAt {
   withdrawn: Timestamp | null;
   withdrawnDivision: number | null;
   withdrawnFixtures: number[] | null;
+  withdrawnFixtureStatus: Json | null;
   withdrawnReason: string | null;
 }
 
@@ -792,6 +794,7 @@ export interface TeamSeason {
   withdrawn: Timestamp | null;
   withdrawnDivision: number | null;
   withdrawnFixtures: number[] | null;
+  withdrawnFixtureStatus: Json | null;
   withdrawnReason: string | null;
 }
 

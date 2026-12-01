@@ -29,7 +29,7 @@
         <tr><th>Division</th><td><%= t.divisionName || '— none —' %></td></tr>
         <tr><th>Season</th><td><%= impact.season %></td></tr>
         <tr><th>Registered players</th><td><%= impact.players %></td></tr>
-        <tr><th>Results already recorded this season</th><td><%= impact.recordedFixtures %></td></tr>
+        <tr class="table-warning"><th>Results recorded this season</th><td><%= impact.recordedFixtures %></td></tr>
         <tr class="table-warning"><th>Fixtures still to play this season</th><td><%= impact.outstandingFixtures %></td></tr>
       </tbody>
     </table>
@@ -37,31 +37,32 @@
     <h3>What this will do</h3>
     <ul>
       <li>
-        <strong>The <%= impact.outstandingFixtures %> fixture<%= impact.outstandingFixtures === 1 ? '' : 's' %>
-        still to play will be marked <code>void</code></strong> &mdash; not conceded and not
-        deleted. Nothing is awarded to anybody. Each of those opponents ends the season
-        having played one match fewer, keeping only the points they actually won on court.
-        Because those fixtures are not spread evenly across the division, this
-        <em>can</em> change where other teams finish; it does so without inventing a
-        single result.
+        <strong>All <%= impact.recordedFixtures + impact.outstandingFixtures %> of this season's
+        fixtures will be marked <code>void</code></strong> &mdash; the
+        <%= impact.recordedFixtures %> result<%= impact.recordedFixtures === 1 ? '' : 's' %>
+        already recorded and the <%= impact.outstandingFixtures %> still to play (including any
+        waiting for a new date). Not conceded and not deleted. <%= t.name %>'s record is
+        expunged: every opponent loses the games won or lost against it, and nothing is
+        awarded to anybody. Because teams have met <%= t.name %> different numbers of times,
+        this <em>can</em> change where other teams finish.
       </li>
       <li>
-        <strong>The <%= impact.recordedFixtures %> result<%= impact.recordedFixtures === 1 ? '' : 's' %>
-        already recorded stay exactly as they are.</strong> Teams that have already played
-        <%= t.name %> keep those points. Nothing rewrites a completed scorecard.
+        <strong>Those games also leave player statistics</strong>, which count only completed
+        fixtures. The scores and scorecards are kept, so reinstating puts them back.
       </li>
       <li>
         <strong><%= t.name %> leaves <%= t.divisionName || 'its division' %>,</strong> so it
         stops appearing in the league table and stops being counted on the annual invoice.
         The team row itself is <em>not</em> deleted &mdash; deleting it would add to the 2,132
-        fixtures already pointing at team ids that no longer exist. Its history, results and
-        player statistics are untouched, and it still appears in the archived tables for
-        every season it played.
+        fixtures already pointing at team ids that no longer exist. Earlier seasons'
+        results and statistics are untouched, and it still appears in the archived tables
+        for every season it played.
       </li>
       <li>
         <strong>This is reversible.</strong> Reinstate puts <%= t.name %> back in
-        <%= t.divisionName || 'its division' %> and un-voids exactly the fixtures this
-        withdrawal voided.
+        <%= t.divisionName || 'its division' %> and returns exactly the fixtures this
+        withdrawal voided to what they were &mdash; results, fixtures to play and
+        rearrangements.
       </li>
     </ul>
 

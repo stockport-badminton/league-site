@@ -216,42 +216,39 @@ exports.getRunIn = async function() {
 //    that number got where it is; withdrawing must not add to it. The division is
 //    cleared instead, and remembered in "withdrawnDivision" so it can be put back.
 //
-// 2. **Outstanding fixtures are VOIDED, not conceded and not deleted.**
+// 2. **Every fixture of the team's season is VOIDED** — results included (Neil, 1 Dec
+//    2026: a withdrawn team's record is expunged, so no opponent keeps or loses anything
+//    for having met it, whichever end of the fixture list they were on).
 //      - *Conceded* would award 18-0 to every opponent the team had not yet played,
-//        while the opponents who did play it keep whatever they won on court. That
-//        invents results nobody played and hands out points unevenly, which changes
-//        promotion and relegation on the strength of the fixture-list order.
+//        inventing results nobody played.
 //      - *Deleted* destroys the record that the fixture was ever arranged, and any
 //        row later found referring to it becomes unexplainable.
-//      - *Void* is the one answer that adds nothing and removes nothing: the league
-//        table's status filter (`IN ('conceded','complete','','outstanding')`) does not
-//        include 'void', so a voided fixture simply stops counting for both teams. Each
-//        of the withdrawn team's remaining opponents ends the season having played
-//        fewer matches, with the points they actually earned. Their positions can still
-//        move relative to each other, because the fixtures that disappear are not
-//        spread evenly — unavoidable mid-season, and shown on the confirmation page
-//        before anything is written.
+//      - *Void* adds nothing: the league table's status filter
+//        (`IN ('conceded','complete','','outstanding')`) does not include 'void', so a
+//        voided fixture stops counting for both teams, and player stats only read
+//        'complete'. Scores and game rows are kept, so Reinstate can put a result back.
+//    'rearranged' is left alone: it is the superseded row of a moved fixture, and its
+//    replacement is voided in its own right. 'rearranging' (no new date yet) is voided.
 //
-// 3. **Results already recorded are never touched.** The predicate below requires both
-//    scores to be NULL and the status to be one of the not-yet-played ones, and it is
-//    repeated verbatim in the UPDATE's own WHERE clause, so a scorecard filed between
-//    the preview and the write cannot be overwritten by this.
+// 3. **Reinstate restores each fixture to the status it had**, from
+//    "withdrawnFixtureStatus" (041). A withdrawal from before that only voided unplayed
+//    fixtures, so without the map 'outstanding' is the right answer.
 //
 // The operation refuses to run twice (`withdrawn IS NULL` is both checked and repeated
 // in the WHERE), and `reinstateTeam` is its inverse.
 // ---------------------------------------------------------------------------
 
-// "Not yet played": no score recorded, and a status that means the fixture is still
-// pending. 'complete', 'conceded', 'rearranged', 'rearranging' and an existing 'void'
-// are all excluded — a rearranged fixture has a replacement row which is itself
-// outstanding and gets voided in its own right. (fixture_status_check no longer admits
-// NULL or '', so those two are defensive.)
-/** @param {import('kysely').ExpressionBuilder<any, any>} eb @param {string} f the fixture's alias */
-const unplayed = (eb, f) => eb.and([
-  eb(`${f}.homeScore`, 'is', null),
-  eb(`${f}.awayScore`, 'is', null),
-  eb.or([eb(`${f}.status`, 'is', null), eb(`${f}.status`, 'in', ['', 'outstanding'])]),
-])
+// A fixture a withdrawal voids: anything this season except the superseded half of a
+// rearrangement and what is already void. Repeated in the UPDATE's own WHERE.
+const NOT_VOIDABLE = ['rearranged', 'void']
+// The preview splits those into results and fixtures still to play.
+const RESULTS = ['complete', 'conceded']
+const TO_PLAY = ['outstanding', 'rearranging', '']
+
+/** @param {import('kysely').ExpressionBuilder<any, any>} eb @param {string} f the fixture's alias @param {string[]} statuses */
+const statusIn = (eb, f, statuses) => statuses.includes('')
+  ? eb.or([eb(`${f}.status`, 'is', null), eb(`${f}.status`, 'in', statuses)])
+  : eb(`${f}.status`, 'in', statuses)
 
 /** @param {string} message @param {number} status */
 function httpError(message, status) {
@@ -284,8 +281,8 @@ exports.getWithdrawalImpact = async function(teamId) {
       .onRef('f.date', '>', 's.startDate')
       .onRef('f.date', '<', 's.endDate'))
     .select(eb => [
-      eb.fn.count('f.id').filterWhere(unplayed(eb, 'f')).as('outstanding'),
-      eb.fn.count('f.id').filterWhere(eb.not(unplayed(eb, 'f'))).as('recorded'),
+      eb.fn.count('f.id').filterWhere(statusIn(eb, 'f', TO_PLAY)).as('outstanding'),
+      eb.fn.count('f.id').filterWhere(statusIn(eb, 'f', RESULTS)).as('recorded'),
     ])
     .where('s.name', '=', season)
     .executeTakeFirst()
@@ -363,16 +360,27 @@ exports.withdrawTeam = async function(teamId, options) {
         + new Date(team.withdrawn).toISOString().slice(0, 10) + '.')
     }
 
-    const voided = await trx.updateTable('fixture as f').set({ status: 'void' })
+    const inSeason = (/** @type {import('kysely').ExpressionBuilder<any, any>} */ eb) =>
+      eb.exists(eb.selectFrom('season as s').select(eb.lit(1).as('one'))
+        .where('s.name', '=', season).whereRef('f.date', '>', 's.startDate').whereRef('f.date', '<', 's.endDate'))
+    const notVoidable = (/** @type {import('kysely').ExpressionBuilder<any, any>} */ eb) =>
+      eb.or([eb('f.status', 'is', null), eb('f.status', 'not in', NOT_VOIDABLE)])
+
+    // What each one was, read under lock so a scorecard filed meanwhile waits for us.
+    const before = await trx.selectFrom('fixture as f').select(['f.id', 'f.status'])
       .where(eb => eb.and([
         eb.or([eb('f.homeTeam', '=', teamId), eb('f.awayTeam', '=', teamId)]),
-        eb.exists(eb.selectFrom('season as s').select(eb.lit(1).as('one'))
-          .where('s.name', '=', season).whereRef('f.date', '>', 's.startDate').whereRef('f.date', '<', 's.endDate')),
-        unplayed(eb, 'f'),
+        inSeason(eb), notVoidable(eb),
       ]))
-      .returning('f.id')
-      .execute()
+      .forUpdate().execute()
+    const ids = before.map(r => Number(r.id))
+    const voided = ids.length ? await trx.updateTable('fixture as f').set({ status: 'void' })
+      .where('f.id', 'in', ids).where(notVoidable)
+      .returning('f.id').execute() : []
     const voidedIds = voided.map(r => Number(r.id))
+    /** @type {Record<string, string>} */
+    const previous = {}
+    for (const r of before) if (voidedIds.includes(Number(r.id))) previous[r.id] = r.status || 'outstanding'
 
     const updated = await trx.updateTable('team')
       .set(eb => ({
@@ -380,6 +388,7 @@ exports.withdrawTeam = async function(teamId, options) {
         withdrawnDivision: eb.ref('division'),
         withdrawnReason: reason,
         withdrawnFixtures: voidedIds,
+        withdrawnFixtureStatus: JSON.stringify(previous),
         division: null,
       }))
       .where('id', '=', teamId).where('withdrawn', 'is', null)
@@ -409,7 +418,7 @@ exports.withdrawTeam = async function(teamId, options) {
 exports.reinstateTeam = async function(teamId) {
   return db.withTransaction(async (conn, trx) => {
     const team = await trx.selectFrom('team')
-      .select(['id', 'name', 'withdrawn', 'division', 'withdrawnDivision', 'withdrawnFixtures'])
+      .select(['id', 'name', 'withdrawn', 'division', 'withdrawnDivision', 'withdrawnFixtures', 'withdrawnFixtureStatus'])
       .where('id', '=', teamId).forUpdate().executeTakeFirst()
     if (!team) throw httpError('No such team', 404)
     if (!team.withdrawn) throw conflict(team.name + ' is not withdrawn.')
@@ -425,19 +434,27 @@ exports.reinstateTeam = async function(teamId) {
       .executeTakeFirst()
 
     const fixtureIds = (team.withdrawnFixtures || []).map(Number)
-    /** @type {number[]} */
-    let restored = []
-    if (fixtureIds.length) {
-      // The guard is repeated here: a fixture that has since been given a result, or
-      // voided again for another reason, is left as it is.
-      const rows = await trx.updateTable('fixture as f').set({ status: 'outstanding' })
-        .where('f.id', 'in', fixtureIds)
-        .where('f.status', '=', 'void')
-        .where('f.homeScore', 'is', null).where('f.awayScore', 'is', null)
-        .returning('f.id')
-        .execute()
-      restored = rows.map(r => Number(r.id))
+    // Status to restore, per fixture. No map: a withdrawal from before 041, which only
+    // voided unplayed fixtures.
+    const map = /** @type {Record<string, string> | null} */ (team.withdrawnFixtureStatus)
+    /** @type {Map<string, number[]>} */
+    const byStatus = new Map()
+    for (const id of fixtureIds) {
+      const status = (map && map[id]) || 'outstanding'
+      byStatus.set(status, [...(byStatus.get(status) || []), id])
     }
+    /** @type {number[]} */
+    const restored = []
+    for (const [status, ids] of byStatus) {
+      // Only a fixture still void: one voided again for another reason, or given a result
+      // since, is left as it is. A pre-041 one must also still have no score.
+      let q = trx.updateTable('fixture as f').set({ status })
+        .where('f.id', 'in', ids).where('f.status', '=', 'void')
+      if (!map) q = q.where('f.homeScore', 'is', null).where('f.awayScore', 'is', null)
+      const rows = await q.returning('f.id').execute()
+      restored.push(...rows.map(r => Number(r.id)))
+    }
+    restored.sort((x, y) => x - y)
 
     const updated = await trx.updateTable('team')
       .set(eb => ({
@@ -447,6 +464,7 @@ exports.reinstateTeam = async function(teamId) {
         withdrawnDivision: null,
         withdrawnReason: null,
         withdrawnFixtures: null,
+        withdrawnFixtureStatus: null,
       }))
       .where('id', '=', teamId).where('withdrawn', 'is not', null)
       .returning('id')
