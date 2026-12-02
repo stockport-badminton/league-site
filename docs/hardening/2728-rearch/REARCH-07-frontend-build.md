@@ -189,6 +189,29 @@ and may not run headless), so **production's log is the real test.** Look for
 Wednesday, with traffic on the pages concerned, is the evidence for taking
 `'unsafe-inline'` out of the enforcing policy on the pages outside `INLINE_SCRIPT_VIEWS`.
 
+**Step 6 done, 2 Dec 2026: `'unsafe-inline'` is out of the enforcing `script-src`** on
+every page but a render of one of `INLINE_SCRIPT_VIEWS`, which gets it added back
+(`inlineScriptAllowance` in `utils/securityHeaders.js`, keyed on the template for the same
+reason as before). `script-src` carries `'report-sample'` instead. The separate report-only
+policy and its `csp-inline` reporting group are gone, because the main policy now is that
+policy; the collector still tags anything arriving at `?policy=inline` from a page loaded
+earlier.
+
+The week's evidence (25 Nov Wed to 2 Dec Wed, both match nights included): six
+`csp-report[inline]` reports, none from our code. Four were `worker-src blob:` from
+Sentry's replay bundle: the observation policy declared only `script-src`, so `worker-src`
+fell back to it, while the enforcing policy has had `worker-src blob:` since HARD-12.
+Two came from extensions or automation (`sandbox eval code` with a `self['<uuid>']`
+sample, and an `eval` of `utils.preloadCache()`, which is not in this repo).
+
+Checked before shipping, against a dev server that really enforced (the schema gives
+`CSP_ENFORCE` `e2e: 'unset'`, so it needs a second preload; see `security.md`): the browser
+suite (148 passed), and 86 pages swept for `securitypolicyviolation` in Chromium, which
+blocked nothing of ours. The only blocks were the dev server's `http:` Maps URLs.
+
+Rollback: unset `CSP_ENFORCE` on the service; the allowlist, this included, goes back to
+report-only. Left for step 4: the three scorecard templates, and with them the allowance.
+
 **Decided 25 Nov 2026 (Neil): `dist/` is built in the Docker image, not committed.** The
 image installs with `npm ci --omit=dev`, so it needs a multi-stage Dockerfile: a build
 stage with every dependency runs the bundle, and the runtime stage copies in only

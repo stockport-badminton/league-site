@@ -102,10 +102,13 @@ describe('inline <script> blocks in views/', () => {
   });
 });
 
-// REARCH-07 step 6: the report-only policy without 'unsafe-inline' is left off the
-// templates in INLINE_SCRIPT_VIEWS. A template with inline script that is not on that
-// list would report on every load; one on it with none left is a page not being watched.
-describe("the inline-script policy's exemptions", () => {
+// REARCH-07 step 6: script-src has no 'unsafe-inline', except on a response rendered from
+// one of INLINE_SCRIPT_VIEWS. A template with inline script that is not on that list is a
+// page whose scripts the browser blocks; one on it with none left is a page given an
+// allowance it no longer needs. The allowance is keyed on the name passed to res.render,
+// so an entry must be a template that is rendered, not a partial: a partial holding inline
+// script would show up here and could not be fixed by listing it.
+describe("the inline-script exemptions", () => {
   const { INLINE_SCRIPT_VIEWS } = require('../../utils/securityHeaders');
   const inline = templates(VIEWS)
     .map(f => [path.relative(VIEWS, f).split(path.sep).join('/'), fs.readFileSync(f, 'utf8')])

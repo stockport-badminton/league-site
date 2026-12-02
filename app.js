@@ -111,9 +111,9 @@ if (securityHeaders.observedDirectives()) {
   }));
 }
 
-// script-src without 'unsafe-inline', report-only, on every page but the three scorecard
-// templates (REARCH-07 step 6). After helmet's, which would overwrite it.
-app.use(securityHeaders.inlineScriptReport);
+// 'unsafe-inline' back into script-src for the three scorecard templates only (REARCH-07
+// step 6). After helmet's, whose headers it edits.
+app.use(securityHeaders.inlineScriptAllowance);
 
 // Past seasons for the History nav / archive, loaded from the DB at startup
 // (below). Default to empty so views always have an array to iterate.
@@ -345,7 +345,8 @@ app.post('/csp-report', access.public, require('./middleware/rateLimit').cspRepo
         sample: body['csp-report']['script-sample']
       }] : []);
 
-  // Which policy: the inline-script one reports to ?policy=inline (REARCH-07 step 6).
+  // Which policy: the inline-script one reported to ?policy=inline (REARCH-07 step 6, 25 Nov -
+  // 2 Dec 2026). Kept so a report from a page loaded before it went is still told apart.
   var policy = req.query && req.query.policy === 'inline' ? 'inline' : 'main';
   reports.forEach(function(r) {
     // Extension-injected scripts violate any policy on any site and are not ours to

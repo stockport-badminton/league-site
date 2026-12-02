@@ -193,14 +193,13 @@ describe('the report-only Content-Security-Policy', () => {
     expect(scriptSrc).toContain(host);
   });
 
-  // 159 inline onclick attributes and 17 views with inline <script> blocks. Removing
-  // them is explicitly out of HARD-12's scope, and a nonce or hash policy would ignore
-  // 'unsafe-inline' and kill every one of them. Without this the report-only period
-  // would drown in violations we already know about and the unexpected ones — a host
-  // nobody remembered — would be invisible.
-  it("keeps 'unsafe-inline' in script-src, which is the honest state of the views", () => {
+  // REARCH-07 moved every inline handler and <script> block out of the views but the three
+  // scorecard templates (tested in scorecard.test.js), so from 2 Dec 2026 an injected
+  // inline script is blocked everywhere else.
+  it("has no 'unsafe-inline' in script-src, and asks for a sample of what it blocks", () => {
     const scriptSrc = policy.split(';').find(d => d.trim().startsWith('script-src'));
-    expect(scriptSrc).toContain("'unsafe-inline'");
+    expect(scriptSrc).not.toContain("'unsafe-inline'");
+    expect(scriptSrc).toContain("'report-sample'");
   });
 
   it('allows the frames third parties open', () => {
@@ -242,8 +241,7 @@ describe('the report-only Content-Security-Policy', () => {
 
   it('declares the reporting endpoint Chrome needs alongside report-uri', async () => {
     const res = await homepage();
-    expect(res.headers['reporting-endpoints']).toMatch(/^csp-endpoint="/);
-    expect(res.headers['reporting-endpoints']).toContain('csp-inline="/csp-report?policy=inline"');
+    expect(res.headers['reporting-endpoints']).toBe('csp-endpoint="/csp-report"');
   });
 });
 
@@ -309,8 +307,7 @@ describe('every CDN the templates actually reference is in the policy', () => {
   );
 });
 
-// REARCH-07 step 6. Separate header lines are separate policies; supertest joins them, so
-// read the raw lines.
+// Separate header lines are separate policies; supertest joins them, so read the raw lines.
 function reportOnlyLines(res) {
   const out = [];
   const raw = res.res.rawHeaders;
@@ -320,21 +317,20 @@ function reportOnlyLines(res) {
   return out;
 }
 
-describe("script-src without 'unsafe-inline', observed", () => {
-  it('goes out on an ordinary page as its own policy, beside the allowlist', async () => {
+// The separate script-src-only observation policy of 25 Nov - 2 Dec 2026 (REARCH-07 step 6)
+// is gone: the main policy is now that policy, and a second line would double every report.
+describe('one report-only policy, not two', () => {
+  it('sends only the allowlist on an ordinary page', async () => {
     const lines = reportOnlyLines(await homepage());
-    const inline = lines.filter(l => /^script-src /.test(l));
-    expect(inline).toHaveLength(1);
-    expect(inline[0]).not.toContain("'unsafe-inline'");
-    expect(inline[0]).toContain("'report-sample'");
-    expect(inline[0]).toContain('report-uri /csp-report?policy=inline');
-    // The allowlist's own report-only policy (CSP_ENFORCE is unset here) is untouched.
-    expect(lines.filter(l => /default-src 'self'/.test(l) && /'unsafe-inline'/.test(l))).toHaveLength(1);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/default-src 'self'/);
+    expect(lines[0]).not.toContain('policy=inline');
   });
 });
 
 describe('POST /csp-report', () => {
-  it('tags a report from the inline-script policy, with its sample and line', async () => {
+  // Still tagged: a page loaded before 2 Dec 2026 may keep reporting there for a while.
+  it('tags a report from the old inline-script policy, with its sample and line', async () => {
     const spy = captureLog(['warn']);
     await request(app)
       .post('/csp-report?policy=inline')

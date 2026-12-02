@@ -96,16 +96,22 @@
 //    Cloud Run logs, and was deleted on 3 Sep along with that allowlist entry. It loaded
 //    `unpkg.com/xlsx/dist/xlsx.full.min.js` **unversioned**, so the policy was carrying a
 //    standing allowance for whatever that CDN served as latest, for a page nobody used.
-// 4. `npm run test:e2e` passes with CSP_ENFORCE=true set for the dev server the
-//    Playwright config starts — 48 specs, including the scorecard modal.
+// 4. `npm run test:e2e` passes against an enforcing server, including the scorecard
+//    modal. Setting CSP_ENFORCE=true in the shell does NOT do it: config/schema.js gives
+//    it `e2e: 'unset'`, so e2e/server-env.js deletes it. Start the server yourself with a
+//    second preload after server-env.js that sets the variable (docs/claude/security.md
+//    has the recipe), and the suite adopts that server.
+//    Check `curl -sI 127.0.0.1:8080/ | grep -i '^content-security-policy:'` names
+//    script-src before believing the run.
 //
 // The flip is reversible in a redeploy: unset the variable.
 //
 // Note what enforcing this policy would and would not buy. It would stop a script being
 // loaded from a host not on the list. It would NOT stop an injected inline script,
-// because 'unsafe-inline' has to stay while the views carry 159 onclick attributes.
-// Closing that is a separate and much larger piece of work — see the note on script-src
-// below — and is the reason this policy is defence in depth rather than an XSS fix.
+// because 'unsafe-inline' had to stay while the views carried 159 onclick attributes.
+// REARCH-07 closed that on 2 Dec 2026 for every page but the three scorecard templates
+// (see the note on script-src below and INLINE_SCRIPT_VIEWS); on those the policy is
+// still defence in depth rather than an XSS fix, until REARCH-07 step 4.
 
 // ---------------------------------------------------------------------------
 // Enforced now
@@ -146,20 +152,20 @@ const OBSERVED = {
     // mount over node_modules), and roster-edit.js from /static — all same-origin.
     "'self'",
 
-    // The honest state of the templates, not a shortcut. views/ has 159 inline
-    // `onclick=` attributes and 17 files with inline <script> blocks — the Sentry init, the PostHog loader, the scorecard wizard, the roster toasts.
-    // Removing them is explicitly out of scope for HARD-12 and is a much larger piece
-    // of work.
+    // No 'unsafe-inline' since 2 Dec 2026 (REARCH-07 step 6), except on the three
+    // scorecard templates: see INLINE_SCRIPT_VIEWS below, which adds it back to the
+    // response of a render from one of those. Every other template's inline handlers
+    // and <script> blocks moved into files (steps 1-5), and a week of a report-only
+    // policy without it (25 Nov - 2 Dec, Tuesday and Wednesday match nights included)
+    // raised nothing from our own code.
     //
-    // The middle path the package suggests — nonces or hashes — does not help here:
-    // adding a nonce makes the browser *ignore* 'unsafe-inline', which would kill all
-    // 159 attribute handlers (a nonce cannot be attached to an onclick at all), and
-    // 'unsafe-hashes' would need a hash per distinct handler.
+    // Never a nonce: a nonce makes the browser *ignore* 'unsafe-inline', so on the
+    // scorecard pages it would kill every attribute handler (a nonce cannot be attached
+    // to an onclick at all). CLAUDE.md says the same.
     //
-    // Leaving it in is also what makes the report-only period useful. With it out,
-    // every page would report violations we already know about, and the one signal
-    // worth having — a host nobody remembered — would be buried.
-    "'unsafe-inline'",
+    // 'report-sample' puts the first 40 characters of a blocked inline script in the
+    // report, which is what tells one block from another (or from an extension's).
+    "'report-sample'",
 
     'https://js-de.sentry-cdn.com',       // header.ejs — the browser Sentry loader
     'https://browser.sentry-cdn.com',     // what that loader then fetches, plus every
@@ -266,10 +272,13 @@ const OBSERVED = {
   // /sw.js, registered by pwa-head.ejs on every page.
   'worker-src': [
     "'self'",
-    // Sentry Session Replay compresses in a Worker built from a blob URL. It is
-    // path-gated by REPLAY_PATHS in header.ejs, which is why the only reports came from
-    // /email-scorecard rather than sitewide. A narrow concession: it permits a worker
-    // from a blob this origin created, not script from anywhere.
+    // Sentry Session Replay compresses in a Worker built from a blob URL. Replay itself
+    // has been off since f131627 (Oct 2026: monitoring.js's Sentry.init asks for none),
+    // but the loader key in header.ejs still serves the replay bundle, which still built
+    // the worker on ordinary pages (reported from /, /club/61 and /fixture-players in a
+    // policy without blob:, Nov 2026), so this stays until the loader's Session Replay option is
+    // turned off in the Sentry project. A narrow concession: it permits a worker from a
+    // blob this origin created, not script from anywhere.
     'blob:',
   ],
   // /manifest.json, likewise.
@@ -351,7 +360,7 @@ function reportingDirectives() {
 
 function reportingEndpointsHeader() {
   const uri = reportUri();
-  return uri ? `${REPORT_GROUP}="${uri}", ${INLINE_REPORT_GROUP}="${inlineReportUri()}"` : null;
+  return uri ? `${REPORT_GROUP}="${uri}"` : null;
 }
 
 // The observed policy carries the reporting directives; the enforced baseline does not,
@@ -376,65 +385,49 @@ function observedDirectives() {
 }
 
 // ---------------------------------------------------------------------------
-// Observed: script-src without 'unsafe-inline' (REARCH-07 step 6)
+// 'unsafe-inline' for the three scorecard templates only (REARCH-07 step 6)
 // ---------------------------------------------------------------------------
 //
-// REARCH-07 step 5 moved every inline <script> block and event handler out of views/,
-// except in the three scorecard templates (step 4, off-season). This second report-only
-// policy is script-src as above *minus* 'unsafe-inline', so a report from it means inline
-// script ran somewhere we think has none: a handler or block that came back, a
-// `javascript:` link, or a third-party loader that injects inline code at runtime. Those
-// are what dropping 'unsafe-inline' from the enforcing policy would break, so a quiet
-// week of these (step 6's acceptance criterion) is the evidence for doing it.
+// script-src above has no 'unsafe-inline'. The scorecard wizard's templates still hold
+// inline handlers and <script> blocks until REARCH-07 step 4 (off-season, with REARCH-03
+// part B), so a response rendered from one of them gets 'unsafe-inline' added back to
+// script-src, in whichever header carries it: Content-Security-Policy when CSP_ENFORCE is
+// set (production), the report-only one when it is not.
 //
-// Only script-src, so nothing else is mixed into these reports; the enforcing policy
-// already covers the other directives. 'report-sample' asks the browser to include the
-// first 40 characters of the offending script, which is what tells one inline block from
-// another. It goes out alongside the existing headers as a second
-// Content-Security-Policy-Report-Only line (when CSP_ENFORCE is unset there is already
-// one): each line is a separate policy, applied independently.
+// Keyed on the template, not the path, because these templates render from ten places,
+// POST re-renders after a validation error among them. no-inline-handlers.test.js checks
+// that this list is exactly the templates still holding inline script; take a template
+// off it when step 4 empties it, and delete this when the list is empty.
 //
-// Not sent on a page rendered from one of INLINE_SCRIPT_VIEWS, which still carry inline
-// script and would report on every load. Keyed on the template rather than the path
-// because those templates render from ten places, POST re-renders after a validation
-// error among them. no-inline-handlers.test.js checks that this list covers every
-// template that still has inline script; take a template off it when step 4 empties it.
+// From 25 Nov to 2 Dec 2026 a separate report-only policy (script-src minus
+// 'unsafe-inline', reporting to /csp-report?policy=inline) watched every other page; it
+// is gone now that the main policy is that policy. The collector still tags reports that
+// arrive at ?policy=inline from a page loaded before this change.
+//
+// To roll back without a code change: unset CSP_ENFORCE (see the top of this file). The
+// whole allowlist, this included, goes back to report-only.
 const INLINE_SCRIPT_VIEWS = ['index-scorecard', 'messer-scorecard', 'populated-scorecard'];
-const INLINE_REPORT_GROUP = 'csp-inline';
-const REPORT_ONLY = 'Content-Security-Policy-Report-Only';
+const CSP_HEADERS = ['Content-Security-Policy', 'Content-Security-Policy-Report-Only'];
 
-// Its own URL, so the collector can say which policy a report came from.
-function inlineReportUri() {
-  const uri = reportUri();
-  if (!uri) return null;
-  return uri + (uri.includes('?') ? '&' : '?') + 'policy=inline';
+// Adds 'unsafe-inline' to the script-src directive of one serialised policy; any other
+// directive, and a policy without script-src, is left as it is.
+function allowInlineScript(policy) {
+  return policy
+    .split(';')
+    .map((d) => (/^\s*script-src\s/.test(d) && !d.includes("'unsafe-inline'") ? `${d} 'unsafe-inline'` : d))
+    .join(';');
 }
 
-function inlineDirectives() {
-  const uri = inlineReportUri();
-  return {
-    'script-src': [...OBSERVED['script-src'].filter((s) => s !== "'unsafe-inline'"), "'report-sample'"],
-    ...(uri ? { 'report-uri': [uri], 'report-to': [INLINE_REPORT_GROUP] } : {}),
-  };
-}
-
-function inlinePolicyHeader() {
-  return Object.entries(inlineDirectives())
-    .map(([name, values]) => `${name} ${values.join(' ')}`)
-    .join('; ');
-}
-
-// Express middleware: adds the policy, and takes it off again if the response turns out
-// to be one of INLINE_SCRIPT_VIEWS. Headers can still change until render sends them.
-function inlineScriptReport(req, res, next) {
-  const value = inlinePolicyHeader();
-  res.append(REPORT_ONLY, value);
+// Express middleware, after helmet's (which sets the headers). Headers can still change
+// until render sends them.
+function inlineScriptAllowance(req, res, next) {
   const render = res.render;
   res.render = function (view, ...rest) {
     if (INLINE_SCRIPT_VIEWS.includes(view)) {
-      const current = [].concat(res.getHeader(REPORT_ONLY) || []).filter((v) => v !== value);
-      if (current.length) res.setHeader(REPORT_ONLY, current);
-      else res.removeHeader(REPORT_ONLY);
+      for (const name of CSP_HEADERS) {
+        const value = res.getHeader(name);
+        if (typeof value === 'string') res.setHeader(name, allowInlineScript(value));
+      }
     }
     return render.call(this, view, ...rest);
   };
@@ -453,9 +446,6 @@ module.exports = {
   observedDirectives,
   reportingEndpointsHeader,
   INLINE_SCRIPT_VIEWS,
-  INLINE_REPORT_GROUP,
-  inlineReportUri,
-  inlineDirectives,
-  inlinePolicyHeader,
-  inlineScriptReport,
+  allowInlineScript,
+  inlineScriptAllowance,
 };

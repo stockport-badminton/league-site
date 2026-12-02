@@ -245,18 +245,20 @@ describe('GET /scorecard-beta', () => {
     expect(res.text).toContain('Division 1');
   });
 
-  // The wizard still has inline script (REARCH-07 step 4), so the inline-script report-only
-  // policy would report on every load; utils/securityHeaders.js leaves it off this template.
-  it("does not send the inline-script policy, and keeps the allowlist's", async () => {
+  // The wizard still has inline script until REARCH-07 step 4, so its page keeps
+  // 'unsafe-inline' in script-src when every other page has lost it (utils/securityHeaders.js,
+  // INLINE_SCRIPT_VIEWS). Without it the browser blocks the wizard. The tests run report-only
+  // (CSP_ENFORCE unset), so it is the report-only header's script-src that carries it here.
+  it("keeps 'unsafe-inline' in script-src for the wizard, and only in script-src", async () => {
     Division.getAllByLeague.mockResolvedValue(mockDivisions);
     const res = await request(app).get('/scorecard-beta');
-    const lines = [];
-    const raw = res.res.rawHeaders;
-    for (let i = 0; i < raw.length; i += 2) {
-      if (raw[i].toLowerCase() === 'content-security-policy-report-only') lines.push(raw[i + 1]);
-    }
-    expect(lines.some(l => /policy=inline/.test(l))).toBe(false);
-    expect(lines.some(l => /default-src 'self'/.test(l))).toBe(true);
+    const policy = res.headers['content-security-policy-report-only'];
+    const directives = policy.split(';').map(d => d.trim());
+    const scriptSrc = directives.find(d => d.startsWith('script-src '));
+    expect(scriptSrc).toContain("'unsafe-inline'");
+    expect(scriptSrc).toContain('https://js-de.sentry-cdn.com');
+    expect(directives.find(d => d.startsWith('default-src '))).toBe("default-src 'self'");
+    expect(policy).not.toContain('policy=inline');
   });
 
   it('returns 500 when Division.getAllByLeague rejects', async () => {

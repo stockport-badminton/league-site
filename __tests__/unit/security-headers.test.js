@@ -65,7 +65,7 @@ describe('where reports are sent', () => {
     delete process.env.CSP_REPORT_URI;
     expect(securityHeaders.reportUri()).toBe('/csp-report');
     expect(securityHeaders.reportingEndpointsHeader())
-      .toBe('csp-endpoint="/csp-report", csp-inline="/csp-report?policy=inline"');
+      .toBe('csp-endpoint="/csp-report"');
   });
 
   it('can be pointed at Sentry, or anywhere else, without a code change', () => {
@@ -84,39 +84,80 @@ describe('where reports are sent', () => {
   });
 });
 
-// REARCH-07 step 6: script-src without 'unsafe-inline', observed, so a report means inline
-// script ran on a page we think has none.
-describe('the inline-script policy', () => {
-  it("is script-src as allowed, without 'unsafe-inline', asking for a sample", () => {
-    delete process.env.CSP_REPORT_URI;
-    const d = securityHeaders.inlineDirectives();
-    expect(Object.keys(d).sort()).toEqual(['report-to', 'report-uri', 'script-src']);
-    expect(d['script-src']).not.toContain("'unsafe-inline'");
-    expect(d['script-src']).toContain("'report-sample'");
-    const hosts = securityHeaders.OBSERVED['script-src'].filter(s => s !== "'unsafe-inline'");
-    expect(d['script-src']).toEqual(expect.arrayContaining(hosts));
-    // The main policy keeps it until the scorecard templates are clean.
-    expect(securityHeaders.OBSERVED['script-src']).toContain("'unsafe-inline'");
+// REARCH-07 step 6, 2 Dec 2026: script-src has no 'unsafe-inline', except on a response
+// rendered from one of the three scorecard templates, which still carry inline script.
+describe("script-src without 'unsafe-inline'", () => {
+  it('is the allowlist, asking for a sample of anything it blocks', () => {
+    expect(securityHeaders.OBSERVED['script-src']).not.toContain("'unsafe-inline'");
+    expect(securityHeaders.OBSERVED['script-src']).toContain("'report-sample'");
+    process.env.CSP_ENFORCE = 'true';
+    expect(securityHeaders.enforcedDirectives()['script-src']).not.toContain("'unsafe-inline'");
   });
 
-  it('reports to its own URL and group, so the collector can tell the two apart', () => {
-    delete process.env.CSP_REPORT_URI;
-    expect(securityHeaders.inlineDirectives()['report-uri']).toEqual(['/csp-report?policy=inline']);
-    expect(securityHeaders.inlineDirectives()['report-to']).toEqual(['csp-inline']);
-    process.env.CSP_REPORT_URI = 'https://example.ingest.de.sentry.io/api/1/security/?sentry_key=k';
-    expect(securityHeaders.inlineReportUri()).toBe(process.env.CSP_REPORT_URI + '&policy=inline');
+  // The other half of the split: inline styles are a different argument (HARD-15).
+  it("leaves style-src's 'unsafe-inline' alone", () => {
+    expect(securityHeaders.OBSERVED['style-src']).toContain("'unsafe-inline'");
+  });
+});
+
+describe('allowInlineScript', () => {
+  const { allowInlineScript } = securityHeaders;
+
+  it("adds 'unsafe-inline' to script-src and to nothing else", () => {
+    const out = allowInlineScript("default-src 'self';script-src 'self' 'report-sample' https://a.example;script-src-attr 'none';style-src 'self'");
+    expect(out).toBe("default-src 'self';script-src 'self' 'report-sample' https://a.example 'unsafe-inline';script-src-attr 'none';style-src 'self'");
   });
 
-  it('reports nowhere when reporting is off', () => {
-    process.env.CSP_REPORT_URI = '';
-    expect(securityHeaders.inlineDirectives()['report-uri']).toBeUndefined();
-    expect(securityHeaders.inlinePolicyHeader()).toMatch(/^script-src [^;]+$/);
+  it('adds it once', () => {
+    const once = allowInlineScript("script-src 'self'");
+    expect(allowInlineScript(once)).toBe(once);
   });
 
-  it('is sent whether or not the allowlist is enforced', () => {
-    for (const v of [undefined, 'true']) {
-      if (v) process.env.CSP_ENFORCE = v; else delete process.env.CSP_ENFORCE;
-      expect(securityHeaders.inlinePolicyHeader()).toMatch(/^script-src 'self' /);
-    }
+  it('leaves a policy without script-src as it is', () => {
+    expect(allowInlineScript("frame-ancestors 'self';base-uri 'self'")).toBe("frame-ancestors 'self';base-uri 'self'");
+  });
+});
+
+// The middleware edits whichever header carries script-src. Production enforces, so the
+// enforcing header is the one that matters; the integration suite runs report-only.
+describe('inlineScriptAllowance', () => {
+  function fakeRes(headers) {
+    const h = { ...headers };
+    const rendered = [];
+    return {
+      rendered,
+      getHeader: (n) => h[n],
+      setHeader: (n, v) => { h[n] = v; },
+      headers: h,
+      render(view) { rendered.push(view); },
+    };
+  }
+
+  it.each(['index-scorecard', 'messer-scorecard', 'populated-scorecard'])(
+    "puts 'unsafe-inline' into the enforcing script-src for %s",
+    (view) => {
+      const res = fakeRes({ 'Content-Security-Policy': "default-src 'self';script-src 'self' 'report-sample'" });
+      securityHeaders.inlineScriptAllowance({}, res, () => {});
+      res.render(view, {});
+      expect(res.headers['Content-Security-Policy']).toBe("default-src 'self';script-src 'self' 'report-sample' 'unsafe-inline'");
+      expect(res.rendered).toEqual([view]);
+    });
+
+  it('does the same for the report-only header when that carries script-src', () => {
+    const res = fakeRes({
+      'Content-Security-Policy': "frame-ancestors 'self'",
+      'Content-Security-Policy-Report-Only': "script-src 'self'",
+    });
+    securityHeaders.inlineScriptAllowance({}, res, () => {});
+    res.render('index-scorecard');
+    expect(res.headers['Content-Security-Policy']).toBe("frame-ancestors 'self'");
+    expect(res.headers['Content-Security-Policy-Report-Only']).toBe("script-src 'self' 'unsafe-inline'");
+  });
+
+  it('leaves every other view strict', () => {
+    const res = fakeRes({ 'Content-Security-Policy': "script-src 'self'" });
+    securityHeaders.inlineScriptAllowance({}, res, () => {});
+    res.render('homepage');
+    expect(res.headers['Content-Security-Policy']).toBe("script-src 'self'");
   });
 });

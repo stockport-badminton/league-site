@@ -76,12 +76,15 @@ blocklist and `/healthz` — because the requirement is every response. The poli
 is in **`utils/securityHeaders.js`**, where every allowlist entry sits beside the
 template that forces it. Read that file, not `app.js`, to understand the policy.
 
-Two CSP headers go out, and the split is the design:
+The policy was built in two halves, and `CSP_ENFORCE` joins them:
 
-| Header | Holds | Why |
+| Half | Holds | Header |
 |---|---|---|
-| `Content-Security-Policy` | `frame-ancestors`, `base-uri`, `object-src`, `form-action` | No resource allowlist at all, so it cannot blank a page that works today |
-| `Content-Security-Policy-Report-Only` | the full `script-src`/`style-src`/`img-src`/… allowlist | This is the one that could break the scorecard modal, so it observes first |
+| `ENFORCED` | `frame-ancestors`, `base-uri`, `object-src`, `form-action` | always `Content-Security-Policy` |
+| `OBSERVED` | the full `script-src`/`style-src`/`img-src`/… allowlist | `Content-Security-Policy` when `CSP_ENFORCE=true` (**production, since 11 Sep 2026**); `Content-Security-Policy-Report-Only` otherwise (dev, Jest, the browser suite) |
+
+Unsetting `CSP_ENFORCE` on the service is the rollback: one redeploy, the allowlist goes
+back to report-only.
 
 - **Adding a CDN to a view means adding it to `OBSERVED`.** A test walks `views/**/*.ejs`
   for external `<script src>` / `<link href>` and fails if a host is missing, so this is
@@ -90,10 +93,18 @@ Two CSP headers go out, and the split is the design:
   stylesheet at runtime, and reCAPTCHA creates an iframe that appears in no template.
   Grepping for `<iframe>` finds nothing and builds a policy that breaks both. (The
   Facebook page plugin did the same until it was replaced by a plain link, Oct 2026.)
-- **`script-src` keeps `'unsafe-inline'`**, because `views/` has 159 inline `onclick`
-  attributes. Do not "improve" this by adding a nonce: a nonce makes the browser *ignore*
-  `'unsafe-inline'`, and no nonce can be attached to an `onclick` at all, so it would
-  break every one of them. Removing them is HARD-15.
+- **`script-src` has no `'unsafe-inline'` (since 2 Dec 2026), except on the three
+  scorecard templates.** REARCH-07 moved every other inline handler and `<script>` block
+  into files; a response rendered from one of `INLINE_SCRIPT_VIEWS` (`index-scorecard`,
+  `messer-scorecard`, `populated-scorecard`) gets it added back, until REARCH-07 step 4
+  empties them. **A new inline `onclick` or `<script>` in any other template is blocked
+  in production**, and `no-inline-handlers.test.js` fails on it first. Do not "improve"
+  the scorecard exception with a nonce: a nonce makes the browser *ignore*
+  `'unsafe-inline'`, and no nonce can be attached to an `onclick` at all.
+- **The browser suite cannot enforce by environment variable**: the schema gives
+  `CSP_ENFORCE` `e2e: 'unset'`, so `e2e/server-env.js` drops it. To run the suite against
+  an enforcing server, start one with a second preload after `server-env.js` that sets
+  `process.env.CSP_ENFORCE = 'true'`, and Playwright adopts it (`reuseExistingServer`).
 - **`frame-ancestors` is ignored in a report-only header**, which is why the clickjacking
   protection had to go in the enforcing one to do anything.
 - Violations POST to `/csp-report` (in `app.js`, above `globalLimiter` for the same reason
