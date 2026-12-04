@@ -94,6 +94,29 @@ describe('candidates', () => {
     expect(row(c, '2026-11-24').warnings.map(w => w.t)).toEqual(['adjacent night']); // Shell T1 on the 25th
   });
 
+  it('warns when a watched club or team plays that night, without blocking it', () => {
+    const i = ix(build());
+    // Aerospace is unlinked to Shell A v Manor A; Aerospace T1 plays on the 25th.
+    const club = core.candidates(i, 'S-101', '2026-11-01', '2026-12-10', core.watchSet(i, 'club:aerospace'));
+    expect(row(club, '2026-11-25')).toMatchObject({ status: 'warn' });
+    expect(row(club, '2026-11-25').warnings).toContainEqual({ t: 'Aerospace ×1', s: 'watched teams out: Aerospace T1' });
+    expect(row(club, '2026-12-08')).toMatchObject({ status: 'free', warnings: [] });
+    const team = core.candidates(i, 'S-101', '2026-11-01', '2026-12-10', core.watchSet(i, 'team:T:2'));
+    expect(row(team, '2026-11-25').warnings.map(w => w.t)).toContain('Aerospace T1 ×1');
+    // Watching a club already in the match adds nothing: its warnings are there anyway.
+    const shell = core.candidates(i, 'S-101', '2026-11-01', '2026-12-10', core.watchSet(i, 'club:shell'));
+    expect(row(shell, '2026-11-25').warnings.filter(w => /^watched/.test(w.s))).toEqual([]);
+  });
+
+  it('watchSet reads the picker value, and ignores anything else', () => {
+    const i = ix(build());
+    expect(core.watchSet(i, 'club:shell')).toEqual({ label: 'Shell', teamKeys: ['S:1', 'S:2', 'T:1'] });
+    expect(core.watchSet(i, 'team:S:3')).toEqual({ label: 'Manor A', teamKeys: ['S:3'] });
+    expect(core.watchSet(i, '')).toBeNull();
+    expect(core.watchSet(i, 'club:nope')).toBeNull();
+    expect(core.watchSet(i, 'team:S:99')).toBeNull();
+  });
+
   it('rank drops blocked dates and orders fewest warnings, then nearest', () => {
     const c = core.candidates(ix(build()), 'S-101', '2026-11-01', '2026-12-20');
     const ranked = core.rank(c.rows, { onNightOnly: true, cleanOnly: false }).map(r => r.iso);

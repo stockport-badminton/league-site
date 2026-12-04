@@ -7,7 +7,8 @@
 //   soft  — shown, never hidden unless asked: another team from either club is out that
 //           night (common and intended for big clubs), the home club plays the night
 //           before or after, the date is not the home team's usual night, a weekend, or a
-//           holiday break.
+//           holiday break. Optionally, a club or team the user is watching (one that shares
+//           players with these clubs without being linked) is out that night.
 // Ranked fewest warnings first, then nearest the original date.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -105,9 +106,22 @@
     return null;
   }
 
+  // The picker value 'club:<key>' or 'team:<key>' as { label, teamKeys }, or null.
+  function watchSet(ix, value) {
+    var m = /^(club|team):(.+)$/.exec(String(value || ''));
+    if (!m) return null;
+    if (m[1] === 'club') {
+      var c = ix.clubByKey[m[2]];
+      return c ? { label: c.name, teamKeys: c.teamKeys.slice() } : null;
+    }
+    var t = ix.teamByKey[m[2]];
+    return t ? { label: t.name, teamKeys: [t.key] } : null;
+  }
+
   // Every date from `from` to `to` (inclusive) assessed for moving fixture `uid`. Rows are
   // unsorted and include the hard-blocked ones (status 'busy'); rank() orders them.
-  function candidates(ix, uid, from, to) {
+  // `watch` (from watchSet) adds a warning when any of its teams plays that night.
+  function candidates(ix, uid, from, to, watch) {
     var f = ix.fxByUid[uid];
     var home = ix.teamByKey[f.homeKey], away = ix.teamByKey[f.awayKey];
     var night = home.homeNight || f.dow;
@@ -128,6 +142,15 @@
       if (away.clubKey !== home.clubKey) {
         var ac = teamsOut(ix, away.clubKey, iso, exclude);
         if (ac.length) warnings.push({ t: away.club + ' ×' + ac.length, s: 'other club teams out: ' + names(ix, ac) });
+      }
+      if (watch) {
+        // Teams the club warnings above already name are not counted twice.
+        var w = watch.teamKeys.filter(function (tk) {
+          var t = ix.teamByKey[tk];
+          return exclude.indexOf(tk) === -1 && t.clubKey !== home.clubKey && t.clubKey !== away.clubKey
+            && ix.committed[tk] && ix.committed[tk][iso];
+        });
+        if (w.length) warnings.push({ t: watch.label + ' ×' + w.length, s: 'watched teams out: ' + names(ix, w) });
       }
       var adj = teamsOut(ix, home.clubKey, isoAdd(iso, -1), []).length + teamsOut(ix, home.clubKey, isoAdd(iso, 1), []).length;
       if (adj) warnings.push({ t: 'adjacent night', s: home.club + ' plays the night before or after' });
@@ -167,6 +190,6 @@
   return {
     DOW: DOW, MON: MON, holdsNight: holdsNight, isoAdd: isoAdd, dowOf: dowOf, fmt: fmt,
     easter: easter, breaksFor: breaksFor, index: index, candidates: candidates, rank: rank,
-    moveWindow: moveWindow, teamsOut: teamsOut,
+    moveWindow: moveWindow, teamsOut: teamsOut, watchSet: watchSet,
   };
 });

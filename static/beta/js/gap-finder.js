@@ -52,7 +52,7 @@
     var out = el('moveOut');
     if (!f) { out.innerHTML = '<p class="text-muted">Pick a match to see the dates it could move to.</p>'; return; }
     var home = ix.teamByKey[f.homeKey], away = ix.teamByKey[f.awayKey];
-    var c = C.candidates(ix, f.uid, win.from, win.to);
+    var c = C.candidates(ix, f.uid, win.from, win.to, C.watchSet(ix, el('mWatch').value));
     var list = C.rank(c.rows, opts);
     var clean = C.rank(c.rows, { onNightOnly: opts.onNightOnly, cleanOnly: true }).length;
     out.innerHTML =
@@ -73,14 +73,23 @@
   /* ---------- club calendar ---------- */
   function fxLine(f, clubKey) {
     var ours = ix.clubByKey[clubKey].teamKeys, homeOurs = ours.indexOf(f.homeKey) >= 0;
-    return esc(label(f.homeKey)) + ' v ' + esc(label(f.awayKey)) + ' ' + (homeOurs ? '(H)' : '(A)')
+    var side = homeOurs ? '(H)' : ours.indexOf(f.awayKey) >= 0 ? '(A)' : '<span class="pill watch">watched</span>';
+    return esc(label(f.homeKey)) + ' v ' + esc(label(f.awayKey)) + ' ' + side
       + (C.holdsNight(f.status) ? '' : ' — ' + esc(f.status));
+  }
+  function involves(keys) {
+    return function (f) { return keys.indexOf(f.homeKey) >= 0 || keys.indexOf(f.awayKey) >= 0; };
   }
   function renderCal() {
     var clubKey = el('cClub').value, keys = ix.clubByKey[clubKey].teamKeys;
-    var fxs = D.fixtures.filter(function (f) { return keys.indexOf(f.homeKey) >= 0 || keys.indexOf(f.awayKey) >= 0; });
-    var byDate = {};
+    var watch = C.watchSet(ix, el('cWatch').value);
+    el('watchKey').hidden = !watch;
+    var fxs = D.fixtures.filter(involves(keys));
+    // The watched club or team's other fixtures: a match against this club is already listed.
+    var wfx = watch ? D.fixtures.filter(function (f) { return involves(watch.teamKeys)(f) && !involves(keys)(f); }) : [];
+    var byDate = {}, watchByDate = {};
     fxs.forEach(function (f) { if (C.holdsNight(f.status)) (byDate[f.date] = byDate[f.date] || []).push(f); });
+    wfx.forEach(function (f) { if (C.holdsNight(f.status)) (watchByDate[f.date] = watchByDate[f.date] || []).push(f); });
 
     var first = D.playWindow.start, last = D.playWindow.end;
     var y = Number(first.slice(0, 4)), m = Number(first.slice(5, 7)) - 1;
@@ -93,13 +102,17 @@
       for (var i = 0; i < lead; i++) html += '<div class="day"></div>';
       for (var d = 1; d <= days; d++) {
         var iso = y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
-        var fx = byDate[iso], today = iso === D.today ? ' today' : '';
-        if (!fx) { html += '<div class="day' + today + '">' + d + '</div>'; continue; }
-        var leagues = {};
-        fx.forEach(function (f) { leagues[f.league] = true; });
-        var cls = Object.keys(leagues).length > 1 ? 'both' : Object.keys(leagues)[0];
-        var title = fx.map(function (f) { return label(f.homeKey) + ' v ' + label(f.awayKey); }).join('\n');
-        html += '<div class="day ' + cls + (fx.length > 1 ? ' multi' : '') + today + '" title="' + esc(title) + '">' + d + '</div>';
+        var fx = byDate[iso], wx = watchByDate[iso], today = iso === D.today ? ' today' : '';
+        if (!fx && !wx) { html += '<div class="day' + today + '">' + d + '</div>'; continue; }
+        var cls = 'watch';
+        if (fx) {
+          var leagues = {};
+          fx.forEach(function (f) { leagues[f.league] = true; });
+          cls = (Object.keys(leagues).length > 1 ? 'both' : Object.keys(leagues)[0]) + (fx.length > 1 ? ' multi' : '') + (wx ? ' watched' : '');
+        }
+        var title = (fx || []).map(function (f) { return label(f.homeKey) + ' v ' + label(f.awayKey); })
+          .concat((wx || []).map(function (f) { return 'watched: ' + label(f.homeKey) + ' v ' + label(f.awayKey); })).join('\n');
+        html += '<div class="day ' + cls + today + '" title="' + esc(title) + '">' + d + '</div>';
       }
       html += '</div></div>';
       if (++m > 11) { m = 0; y++; }
@@ -108,8 +121,9 @@
 
     var club = ix.clubByKey[clubKey];
     html += '<h3 class="h6 mt-4">' + esc(club.name) + ' — ' + fxs.length + ' fixtures across '
-      + club.leagues.length + ' league' + (club.leagues.length > 1 ? 's' : '') + '</h3>';
-    html += fxs.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).map(function (f) {
+      + club.leagues.length + ' league' + (club.leagues.length > 1 ? 's' : '')
+      + (watch ? ', plus ' + wfx.length + ' more for ' + esc(watch.label) : '') + '</h3>';
+    html += fxs.concat(wfx).sort(function (a, b) { return a.date < b.date ? -1 : 1; }).map(function (f) {
       return '<div class="fx' + (f.date < D.today ? ' past' : '') + '"><span class="fxd">' + esc(C.fmt(f.date)) + '</span>'
         + '<span class="pill ' + esc(f.league) + '">' + esc(leagueLabel(f)) + '</span><span>' + fxLine(f, clubKey) + '</span></div>';
     }).join('');
@@ -122,6 +136,16 @@
   }).join('');
   el('mClub').innerHTML = clubOptions;
   el('cClub').innerHTML = clubOptions;
+  // Also watch: any club, or a single team, sharing players with the club in hand.
+  var byName = function (a, b) { return a.name.localeCompare(b.name); };
+  var watchOptions = '<option value="">— none —</option><optgroup label="Clubs">'
+    + D.clubs.map(function (c) { return '<option value="club:' + esc(c.key) + '">' + esc(c.name) + '</option>'; }).join('')
+    + '</optgroup><optgroup label="Teams">'
+    + D.teams.slice().sort(byName).map(function (t) {
+      return '<option value="team:' + esc(t.key) + '">' + esc(t.name) + ' [' + esc(t.leagueLabel) + ']</option>';
+    }).join('') + '</optgroup>';
+  el('mWatch').innerHTML = watchOptions;
+  el('cWatch').innerHTML = watchOptions;
 
   var start = wantFixture && ix.fxByUid[wantFixture];
   var startClub = start ? ix.teamByKey[start.homeKey].clubKey : D.clubs[0] && D.clubs[0].key;
@@ -141,6 +165,9 @@
   el('mClub').onchange = function () { fillFixtures(el('mClub').value); el('cClub').value = el('mClub').value; renderMove(); };
   el('mFix').onchange = renderMove;
   el('cClub').onchange = renderCal;
+  // One choice for both tabs, like the club.
+  el('mWatch').onchange = function () { el('cWatch').value = el('mWatch').value; renderMove(); renderCal(); };
+  el('cWatch').onchange = function () { el('mWatch').value = el('cWatch').value; renderMove(); renderCal(); };
   // Bootstrap's tab plugin fires shown.bs.tab through jQuery.
   if (window.jQuery) window.jQuery('#tab-cal').on('shown.bs.tab', renderCal);
   renderMove();
