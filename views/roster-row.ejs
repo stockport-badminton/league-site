@@ -7,7 +7,7 @@
   order and reported success without ever saving one. The first save of each team
   normalises them.
 %>
-<li class="roster-row<%= reserve ? ' is-reserve' : '' %>"
+<li class="roster-row<%= reserve ? ' is-reserve' : '' %><%= player.activity && player.activity.kind !== 'new' ? ' is-quiet' : '' %>"
     data-player-id="<%= player.playerId %>"
     data-player-name="<%= player.name %>"
     data-gender="<%= player.gender %>">
@@ -33,6 +33,10 @@
   <% if (player.teamCaptain) { %><span class="roster-flag captain">Capt</span><% } %>
   <% if (!player.teamCaptain && (player.clubSecretary || player.matchSecretary)) { %>
     <span class="roster-flag official"><%= player.clubSecretary ? 'Club sec' : 'Match sec' %></span>
+  <% } %>
+  <%# Superadmin only (rosterController loadActivity): hardly played over four seasons. %>
+  <% if (player.activity) { %>
+    <span class="roster-flag activity <%= player.activity.kind %>" title="<%= player.activity.title %>"><%= player.activity.label %></span>
   <% } %>
 
   <% if (contacts) { %>

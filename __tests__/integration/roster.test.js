@@ -22,6 +22,7 @@ jest.mock('../../middleware/secured', () => (req, res, next) => {
 
 jest.mock('../../models/roster');
 jest.mock('../../models/club');
+jest.mock('../../models/teamStrength');
 jest.mock('../../utils/ses');
 
 jest.mock('../../db_connect', () => ({
@@ -36,6 +37,7 @@ jest.mock('../../db_connect', () => ({
 
 const Roster = require('../../models/roster');
 const Club = require('../../models/club');
+const TeamStrength = require('../../models/teamStrength');
 const ses = require('../../utils/ses');
 const app = require('../../app');
 
@@ -79,6 +81,7 @@ beforeEach(() => {
   Roster.isReserve.mockImplementation(r => r !== null && r !== undefined && Number(r) >= 99);
   Roster.NO_CLUB_ID = 63;
   Club.getAll.mockResolvedValue([{ name: 'Shell' }, { name: 'College Green' }]);
+  TeamStrength.quiet.mockResolvedValue(null);
 });
 
 describe('GET /manage-players/club-:club — the captain roster', () => {
@@ -577,5 +580,58 @@ describe('GET /manage-players — the club picker', () => {
     const res = await request(app).get('/manage-players');
     expect(res.status).toBe(302);
     expect(res.headers.location).toBe('/manage-players/club-Shell');
+  });
+});
+
+// The superadmin's answer to "why can't they raise a side with all those players": the
+// latest team-strength run's list of who has hardly played, flagged on both pages.
+describe('players who have hardly played', () => {
+  const QUIET = { ran_at: new Date('2026-12-05T03:30:00Z'), quiet: { seasons: ['20262027', '20252026', '20242025', '20232024'], max: 3, players: [
+    { id: 2, ours: [0, 0, 0, 0], tameside: 0, mcrbl: 0, elsewhere: false, isNew: false },
+    { id: 4, ours: [0, 1, 0, 0], tameside: 0, mcrbl: 0, elsewhere: false, isNew: false },
+    { id: 5, ours: [0, 0, 0, 0], tameside: 2, mcrbl: 9, elsewhere: true, isNew: false },
+    { id: 3, ours: [0, 0, 0, 0], tameside: 0, mcrbl: 0, elsewhere: false, isNew: true },
+    { id: 999, ours: [0, 0, 0, 0], tameside: 0, mcrbl: 0, elsewhere: false, isNew: false }, // another club's
+  ] } };
+  const row = (html, id) => html.match(new RegExp(`<li class="([^"]*)"\\s+data-player-id="${id}"[\\s\\S]*?</li>`));
+
+  it.each(['/manage-players/club-Shell', '/manage-players/club-Shell/edit'])('flags them for a superadmin on %s', async url => {
+    TeamStrength.quiet.mockResolvedValue(QUIET);
+    const res = await request(app).get(url);
+    expect(res.status).toBe(200);
+    const sam = row(res.text, 2);
+    expect(sam[1]).toContain('is-quiet');
+    expect(sam[0]).toContain('<span class="roster-flag activity never" title="Our matches over 4 seasons: 26/27 0, 25/26 0, 24/25 0, 23/24 0.">Not played</span>');
+    expect(row(res.text, 4)[0]).toContain('>Rarely plays</span>');
+    expect(row(res.text, 5)[0]).toContain('Nights elsewhere: Tameside 2, Manchester 9.">Plays elsewhere</span>');
+    const priya = row(res.text, 3);
+    expect(priya[0]).toContain('>New, not played</span>');
+    expect(priya[1]).not.toContain('is-quiet');
+    expect(row(res.text, 1)[0]).not.toContain('roster-flag activity');
+    // Sam, Aisha and Tom; a new player who has not played yet is not counted against the team.
+    expect(res.text).toContain('<span class="team-quiet" title="Registered but hardly played: see the flags below">3 rarely play</span>');
+    expect(res.text.replace(/\s+/g, ' ')).toContain('<strong>3</strong> of 5 registered players have played 3 or fewer of our matches over the last 4 seasons');
+    expect(res.text.replace(/\s+/g, ' ')).toContain('From the team-strength run of 5 Dec; only you see this.');
+  });
+
+  it('shows a captain nothing of it, and never reads it for them', async () => {
+    TeamStrength.quiet.mockResolvedValue(QUIET);
+    mockCurrentUser = clubAdmin('Shell');
+    const res = await request(app).get('/manage-players/club-Shell');
+    expect(res.status).toBe(200);
+    expect(res.text).not.toContain('roster-flag activity');
+    expect(res.text).not.toContain('roster-activity-note');
+    expect(TeamStrength.quiet).not.toHaveBeenCalled();
+  });
+
+  it('still shows the roster when there is no run, or the read fails', async () => {
+    let res = await request(app).get('/manage-players/club-Shell');
+    expect(res.status).toBe(200);
+    expect(res.text).not.toContain('roster-activity-note');
+    TeamStrength.quiet.mockRejectedValue(new Error('connection reset'));
+    res = await request(app).get('/manage-players/club-Shell');
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('Neil Cooper');
+    expect(res.text).not.toContain('roster-flag activity');
   });
 });

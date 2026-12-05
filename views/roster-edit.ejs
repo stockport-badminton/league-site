@@ -58,6 +58,8 @@
     <% } %>
   </div>
 
+  <%- include('roster-activity-note.ejs', { activity: typeof activity === 'undefined' ? null : activity, summary: summary }) %>
+
   <div class="roster-grid">
     <% teamCards.forEach(function(team) { %>
       <%- include('roster-team-card.ejs', { team: team, editable: true, contacts: false }) %>

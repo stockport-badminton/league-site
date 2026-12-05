@@ -10,6 +10,8 @@ const config = require('../config');
 const Club = require('../models/club')
 const { userEmail, userDisplayName } = require('../utils/sessionUser')
 const Roster = require('../models/roster')
+const TeamStrength = require('../models/teamStrength')
+const log = require('../utils/log')
 const sesUtil = require('../utils/ses')
 const mailer = require('../utils/mailer')
 const { assertClubAccess, isSuperAdmin } = require('../middleware/requireClubAccess')
@@ -111,16 +113,60 @@ function summarise(rows, teamCards) {
   }
 }
 
+// Who has hardly played, for a superadmin: the latest team-strength run's list
+// (teamStrengthController quietPlayers), so the answer to "why can't they raise a side
+// with all those players registered" is on the page. Each flagged player gets a short
+// label and a title saying what it rests on. Captains don't see it.
+const seasonLabel = s => s.slice(2, 4) + '/' + s.slice(6, 8)
+
+function activityOf(q, p) {
+  const ours = p.ours.reduce((a, b) => a + b, 0)
+  const seasons = q.seasons.map((s, i) => seasonLabel(s) + ' ' + p.ours[i]).join(', ')
+  const away = [p.tameside && 'Tameside ' + p.tameside, p.mcrbl && 'Manchester ' + p.mcrbl].filter(Boolean)
+  const title = 'Our matches over ' + q.seasons.length + ' seasons: ' + seasons +
+    (away.length ? '. Nights elsewhere: ' + away.join(', ') : '') + '.'
+  if (p.elsewhere) return { kind: 'elsewhere', label: 'Plays elsewhere', title }
+  if (p.isNew && !ours) return { kind: 'new', label: 'New, not played', title }
+  return { kind: ours ? 'rarely' : 'never', label: ours ? 'Rarely plays' : 'Not played', title }
+}
+
+async function loadActivity() {
+  try {
+    const run = await TeamStrength.quiet()
+    if (!run || !run.quiet) return null
+    return { asOf: run.ran_at, max: run.quiet.max, seasons: run.quiet.seasons.length,
+      byId: new Map(run.quiet.players.map(p => [Number(p.id), activityOf(run.quiet, p)])) }
+  } catch (err) {
+    // A page about registrations should not fail for want of the ratings' side note.
+    log.error({ err }, 'roster: could not read the quiet-players list')
+    return null
+  }
+}
+
 async function loadClub(req) {
   const clubName = req.params.club
   assertClubAccess(req, clubName)
-  const [rows, teams] = await Promise.all([
+  const [rows, teams, activity] = await Promise.all([
     Roster.getClubRoster(clubName),
-    Roster.getClubTeams(clubName)
+    Roster.getClubTeams(clubName),
+    isSuperAdmin(req) ? loadActivity() : null
   ])
   if (!teams.length) throw unknownClub(clubName)
   const teamCards = groupByTeam(rows, teams)
-  return { clubName, rows, teams, teamCards, summary: summarise(rows, teamCards) }
+  const summary = summarise(rows, teamCards)
+  if (activity) {
+    summary.quiet = 0
+    for (const team of teamCards) {
+      team.counts.quiet = 0
+      for (const section of ['nominated', 'reserve']) for (const gender of ['Male', 'Female']) {
+        for (const p of team[section][gender]) {
+          p.activity = activity.byId.get(Number(p.playerId)) || null
+          if (p.activity && p.activity.kind !== 'new') { team.counts.quiet++; summary.quiet++ }
+        }
+      }
+    }
+  }
+  return { clubName, rows, teams, teamCards, summary, activity }
 }
 
 function viewBase(req, extra) {
@@ -171,7 +217,8 @@ exports.club_roster = async function(req, res, next) {
       clubName: data.clubName,
       teamCards: data.teamCards,
       summary: data.summary,
-      canEdit: isSuperAdmin(req)
+      canEdit: isSuperAdmin(req),
+      activity: data.activity,
     }))
   } catch (err) {
     next(err)
@@ -191,6 +238,7 @@ exports.club_roster_edit = async function(req, res, next) {
       summary: data.summary,
       clubs: clubs,
       isSuperAdmin: isSuperAdmin(req),
+      activity: data.activity,
       // The editor posts these as move destinations; it needs every team at the
       // club, including ones with no players yet.
       moveTargets: data.teams.map(t => ({ id: Number(t.id), name: t.name }))

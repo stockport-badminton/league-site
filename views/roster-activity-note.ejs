@@ -1,0 +1,15 @@
+<%#
+  Superadmin only: the key to the 'Not played' / 'Rarely plays' / 'Plays elsewhere' flags.
+  Locals: activity (rosterController loadActivity), summary.
+%>
+<% if (activity) { %>
+  <p class="text-muted small roster-activity-note">
+    <%- icon('circle-info') %>
+    <strong><%= summary.quiet %></strong> of <%= summary.players %> registered
+    <%= summary.quiet === 1 ? 'player has' : 'players have' %> played <%= activity.max %> or fewer of our matches over
+    the last <%= activity.seasons %> seasons, this one included: flagged below, with the detail on hover.
+    <em>Plays elsewhere</em> means they play in Tameside or Manchester instead. From the team-strength run of
+    <%= new Date(activity.asOf).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/London' }) %>;
+    only you see this.
+  </p>
+<% } %>

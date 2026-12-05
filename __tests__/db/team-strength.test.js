@@ -179,3 +179,14 @@ describe('weekly snapshots', () => {
     expect(bands).toEqual([{ rank: DIVISION.rank, division: 'Strength Division', gender: 'Male', players: 3, p10: 1620, median: 1700, p90: 1780 }]);
   });
 });
+
+describe('quiet', () => {
+  it('reads the latest run\'s quiet block only, null before the first run and for a run without one', async () => {
+    expect(await TeamStrength.quiet()).toBeNull();
+    const quiet = { seasons: ['20262027'], max: 3, players: [{ id: 7, ours: [0] }] };
+    await TeamStrength.save({ season: Season.current(), caller: 'test', games: 1, tookMs: 1, payload: { week: [] } });
+    expect(await TeamStrength.quiet()).toEqual({ ran_at: expect.any(Date), quiet: null });
+    await TeamStrength.save({ season: Season.current(), caller: 'test', games: 2, tookMs: 1, payload: { week: [{ home: 'names' }], quiet } });
+    expect(await TeamStrength.quiet()).toEqual({ ran_at: expect.any(Date), quiet });
+  });
+});

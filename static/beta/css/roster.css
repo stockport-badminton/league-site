@@ -225,6 +225,14 @@
 .roster-flag.junior { color: #b4622c; }
 .roster-flag.captain { color: #0e6f5c; }
 .roster-flag.official { color: #495057; }
+/* Superadmin only: registered but hardly played (rosterController loadActivity). */
+.roster-flag.activity { cursor: help; }
+.roster-flag.activity.never,
+.roster-flag.activity.rarely { color: #b02a37; }
+.roster-flag.activity.elsewhere { color: #6f42c1; }
+.roster-flag.activity.new { color: #6c757d; }
+.roster-row.is-quiet .player-name { color: #6c757d; }
+.team-quiet { color: #b02a37; }
 
 .roster-contact {
   flex: none;

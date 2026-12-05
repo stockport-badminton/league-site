@@ -151,6 +151,17 @@ exports.forecastFor = async function(fixtureId, homeTeam, awayTeam) {
   return row || null
 }
 
+// The latest run's list of registered players who have hardly played (the controller's
+// quietPlayers), for the superadmin's team management pages: its `quiet` block only, not
+// the ~200 KB around it. Null before the first run, `quiet` null for a run before it existed.
+exports.quiet = async function() {
+  const row = await kysely.selectFrom('strength_run')
+    .select(['ran_at', /** @type {import('kysely').RawBuilder<any>} */ (sql`payload -> 'quiet'`).as('quiet')])
+    .orderBy('id', 'desc').limit(1)
+    .executeTakeFirst()
+  return row || null
+}
+
 // ---------------------------------------------------------------------------
 // Weekly snapshots of the rating (migration 038), for charting it beside the ELO.
 

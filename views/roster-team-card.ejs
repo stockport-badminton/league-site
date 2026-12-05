@@ -24,6 +24,7 @@
     <span class="spacer"></span>
     <span class="team-count">
       <%= team.counts.nominated %> nominated<% if (team.counts.reserve) { %> · <%= team.counts.reserve %> reserve<% } %>
+      <% if (team.counts.quiet) { %> · <span class="team-quiet" title="Registered but hardly played: see the flags below"><%= team.counts.quiet %> rarely play</span><% } %>
     </span>
   </div>
 
