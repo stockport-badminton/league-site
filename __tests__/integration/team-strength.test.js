@@ -187,6 +187,26 @@ it('lists the players linked from another league, and counts its games in', asyn
   expect(tameside).not.toContain('Tam One');
 });
 
+it('lists the registered players who have hardly played, and says who plays elsewhere instead', async () => {
+  // StrongF 1 plays four nights in Tameside; the other ladies play nowhere; every man plays here.
+  ExternalGame.all.mockResolvedValue(['2026-09-15', '2026-09-22', '2026-09-29', '2026-10-06'].map(day => ({
+    league: 'tameside', played_on: day, game_type: 'FirstLadies', mixed: false,
+    home1: 'StrongF 1', home2: 'Tam One', away1: 'Tam Two', away2: 'Tam Three',
+    home1_gender: 'Female', home2_gender: 'Female', away1_gender: 'Female', away2_gender: 'Female', home_score: 21, away_score: 16 })));
+  await runAndStore();
+  const res = await request(app).get('/admin/team-strength');
+  expect(res.text).toContain('href="#quiet" role="tab">Rarely playing (5)</a>');
+  const nowhere = res.text.match(/data-quiet="nowhere">([\s\S]*?)<\/table>/)[1];
+  const elsewhere = res.text.match(/data-quiet="elsewhere">([\s\S]*?)<\/table>/)[1];
+  expect(nowhere).toContain('<td>StrongF 2 <span class="badge badge-info text-bg-info">New</span></td>');
+  expect(nowhere).toContain('<td>Weak B <span class="text-muted">(');
+  expect(nowhere).not.toContain('StrongF 1');
+  expect(nowhere).not.toMatch(/Strong[M] |Weak[M] |Regular/);
+  const row = elsewhere.match(/<tr data-player="\d+">([\s\S]*?)<\/tr>/)[1].replace(/\s+/g, ' ');
+  expect(row).toContain('<td>StrongF 1 <span class="badge badge-info text-bg-info">New</span></td> <td>Nominated, no. 1</td>');
+  expect(row).toContain('<td class="ts-num">4</td><td class="ts-num"></td>'); // Tameside 4, Manchester none
+});
+
 describe('POST /admin/team-strength/import', () => {
   it('refuses anyone without the token or a superadmin session', async () => {
     mockCurrentUser = null;

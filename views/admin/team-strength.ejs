@@ -44,6 +44,7 @@
     <li class="nav-item"><a class="nav-link" data-toggle="tab" data-bs-toggle="tab" href="#tables" role="tab">Projected tables</a></li>
     <li class="nav-item"><a class="nav-link" data-toggle="tab" data-bs-toggle="tab" href="#order" role="tab">Team order (<%= data.checks.reduce((a, c) => a + c.flags.length, 0) %>)</a></li>
     <% if (data.linked) { %><li class="nav-item"><a class="nav-link" data-toggle="tab" data-bs-toggle="tab" href="#linked" role="tab">Linked players</a></li><% } %>
+    <% if (data.quiet) { %><li class="nav-item"><a class="nav-link" data-toggle="tab" data-bs-toggle="tab" href="#quiet" role="tab">Rarely playing (<%= data.quiet.players.filter(function(p){ return !p.elsewhere }).length %>)</a></li><% } %>
   </ul>
 
   <div class="tab-content">
@@ -170,9 +171,10 @@
     <% if (data.linked) { %>
     <div class="tab-pane fade" id="linked" role="tabpanel">
       <p class="small text-muted">
-        Players whose Tameside or Manchester games count towards their rating here. A name is linked only when exactly one
-        of our players has it and the gender agrees; anyone else in those leagues has a rating of their own that is never
-        shown. Check for links that are two different people: a wrong link moves both people's ratings.
+        Players whose Tameside or Manchester games count towards their rating here. A name is linked only to one of our
+        players with that name and the same gender: the one registered under it in the game's season, or the only one there
+        has ever been. Anyone else in those leagues has a rating of their own that is never shown. Check for links that are
+        two different people: a wrong link moves both people's ratings.
       </p>
       <div class="row">
       <% [['tameside', 'Tameside'], ['mcrbl', 'Manchester']].forEach(function([key, label]){ const list = data.linked[key] || []; %>
@@ -191,6 +193,39 @@
         </div>
       <% }) %>
       </div>
+    </div>
+    <% } %>
+    <% if (data.quiet) { const q = data.quiet, short = function(s){ return s.slice(2, 4) + '/' + s.slice(6, 8) }; %>
+    <div class="tab-pane fade" id="quiet" role="tabpanel">
+      <p class="small text-muted">
+        Players registered to a team this season who have played <%= q.max %> or fewer of our matches over the last
+        <%= q.seasons.length %> seasons, this one included. Tameside and Manchester show the nights they played there over
+        the same seasons, for players linked from those leagues (see Linked players). A player who re-registered under a new
+        id is counted from the new one only.
+      </p>
+      <% [[false, 'Not playing anywhere'], [true, 'Playing in Tameside or Manchester instead']].forEach(function([away, title]){
+           const list = q.players.filter(function(p){ return p.elsewhere === away }); %>
+      <h3 class="h5 mt-3"><%= title %> <small class="text-muted"><%= list.length %> players</small></h3>
+      <% if (!list.length) { %><p class="small">None.</p><% } else { %>
+      <div class="table-responsive">
+        <table class="table table-sm small" data-quiet="<%= away ? 'elsewhere' : 'nowhere' %>">
+          <thead><tr><th>Team</th><th>Player</th><th>Registered as</th>
+            <% q.seasons.forEach(function(s){ %><th class="ts-num"><%= short(s) %></th><% }) %>
+            <th class="ts-num">Tameside</th><th class="ts-num">Manchester</th><th>First registered</th></tr></thead>
+          <tbody>
+          <% list.forEach(function(p){ %><tr data-player="<%= p.id %>">
+            <td><%= p.team %> <span class="text-muted">(<%= p.teamMatches %> played)</span></td>
+            <td><%= p.name %><% if (p.isNew) { %> <span class="badge badge-info text-bg-info">New</span><% } %></td>
+            <td><%= p.nominated ? 'Nominated, no. ' + p.rank : 'Reserve' %></td>
+            <% p.ours.forEach(function(n){ %><td class="ts-num"><%= n || '' %></td><% }) %>
+            <td class="ts-num"><%= p.tameside || '' %></td><td class="ts-num"><%= p.mcrbl || '' %></td>
+            <td><%= p.first ? short(p.first) : '' %></td>
+          </tr><% }) %>
+          </tbody>
+        </table>
+      </div>
+      <% } %>
+      <% }) %>
     </div>
     <% } %>
   </div>

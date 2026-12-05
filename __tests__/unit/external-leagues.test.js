@@ -114,6 +114,38 @@ describe('linker', () => {
     expect(link('tameside', 'Pat Nobody', 'Male')).toBe('tameside:pat nobody');
     expect(link('mcrbl', 'Pat Nobody', 'Male')).toBe('mcrbl:pat nobody');
   });
+
+  describe('a name two of ours have had', () => {
+    // One player re-registered under a new id in 2022/23; two others share a name in one season.
+    const seasonal = X.linker([
+      { id: 778, name: 'Alice Cooper', gender: 'Female', season: '20212022' },
+      { id: 1990, name: 'Alice Cooper', gender: 'Female', season: '20222023' },
+      { id: 1990, name: 'Alice  Cooper', gender: 'Female', season: '20262027' },
+      { id: 5, name: 'Jo Bloggs', gender: 'Female', season: '20262027' },
+      { id: 6, name: 'Jo Bloggs', gender: 'Male', season: '20262027' },
+      { id: 7, name: 'Kim Lee', gender: 'Male', season: '20262027' },
+      { id: 8, name: 'Kim Lee', gender: 'Male', season: '20262027' },
+    ]);
+
+    it('links to the one registered under it in the game\'s season', () => {
+      expect(seasonal('mcrbl', 'Alice Cooper', 'Female', '2026-11-27')).toBe(1990);
+      expect(seasonal('mcrbl', 'Alice Cooper', 'Female', '2022-10-04')).toBe(1990);
+      expect(seasonal('mcrbl', 'Alice Cooper', 'Female', '2021-10-05')).toBe(778);
+      expect(seasonal('mcrbl', 'Alice Cooper', null, '2022-05-10')).toBe(778); // May is still 2021/22
+    });
+
+    it('stays unlinked in a season neither was registered, or with no date', () => {
+      expect(seasonal('mcrbl', 'Alice Cooper', 'Female', '2019-10-01')).toBe('mcrbl:alice cooper');
+      expect(seasonal('mcrbl', 'Alice Cooper', 'Female')).toBe('mcrbl:alice cooper');
+    });
+
+    it('tells two apart by gender, and keeps apart two of one gender in one season', () => {
+      expect(seasonal('tameside', 'Jo Bloggs', 'Male', '2026-10-01')).toBe(6);
+      expect(seasonal('tameside', 'Jo Bloggs', 'Female', '2020-10-01')).toBe(5);
+      expect(seasonal('tameside', 'Jo Bloggs', null, '2026-10-01')).toBe('tameside:jo bloggs');
+      expect(seasonal('tameside', 'Kim Lee', 'Male', '2026-10-01')).toBe('tameside:kim lee');
+    });
+  });
 });
 
 describe('mcrblSeason', () => {

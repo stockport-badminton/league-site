@@ -73,13 +73,19 @@ function collectGames(rows, regs, external) {
 
   // Other leagues' games. Their own players are `${league}:${name}`, with the gender the card
   // gives; ours keep their Stockport division as the starting point.
-  const link = externalLeagues.linker(regs.map(r => ({ id: r.id, name: fullName(r), gender: r.gender })))
+  const link = externalLeagues.linker(regs.map(r => ({ id: r.id, name: fullName(r), gender: r.gender, season: r.season })))
   /** @type {Map<string, Map<number, number>>} */ const linked = new Map() // league → our id → games
+  // The nights each of ours played in another league: `${id}:${league}:${season}` → days.
+  /** @type {Map<string, Set<string>>} */ const elsewhere = new Map()
   /** @type {Map<string, number>} */ const fromLeague = new Map()
   /** @type {Map<any, string>} */ const extGender = new Map()
   for (const e of external) {
     const slots = [[e.home1, e.home1_gender], [e.home2, e.home2_gender], [e.away1, e.away1_gender], [e.away2, e.away2_gender]]
-    const ps = slots.map(([n, g]) => link(e.league, /** @type {string} */ (n), g))
+    const ps = slots.map(([n, g]) => link(e.league, /** @type {string} */ (n), g, e.played_on))
+    for (const p of ps) if (typeof p === 'number') {
+      const k = `${p}:${e.league}:${externalLeagues.ourSeason(e.played_on)}`
+      elsewhere.set(k, (elsewhere.get(k) || new Set()).add(e.played_on))
+    }
     if (new Set(ps).size < 4 || Math.max(e.home_score, e.away_score) < 21 || Math.min(e.home_score, e.away_score) === 0) continue
     ps.forEach((p, i) => {
       const g = slots[i][1]
@@ -94,7 +100,7 @@ function collectGames(rows, regs, external) {
   }
   games.sort((a, b) => a.t - b.t)
   const genderOf = (/** @type {any} */ p) => (typeof p === 'number' ? gender.get(p) : extGender.get(p)) || ''
-  return { games, genderOf, stockportGames, linked, fromLeague }
+  return { games, genderOf, stockportGames, linked, elsewhere, fromLeague }
 }
 
 // The rating as it stood at `at`: fitted to the games before it, each player starting from
@@ -106,6 +112,50 @@ function fitAt(input, at) {
   for (const g of games) if (g.divs) [g.h1, g.h2, g.a1, g.a2].forEach((p, i) => { if (g.divs[i] != null) lastDiv.set(p, g.divs[i]) })
   const fit = model.fit(games, at, input.genderOf, p => (typeof p === 'number' ? lastDiv.get(p) : undefined))
   return { fit, games }
+}
+
+// Registered players who have hardly played: at most QUIET_MAX of our matches over this
+// season and the QUIET_SEASONS - 1 before it. Each says how many nights they played in
+// Tameside and Manchester over the same seasons, so someone registered here who plays there
+// instead is told apart from someone who plays nowhere. Their old ids are not followed: a
+// player who re-registered under a new id before the window opened has nothing to lose.
+const QUIET_MAX = 3
+const QUIET_SEASONS = 4
+
+/**
+ * @param {{ season: string, rows: any[], regs: any[], teams: any[], players: any[],
+ *   played: Map<number, Map<number, any>>, elsewhere: Map<string, Set<string>> }} input
+ */
+function quietPlayers({ season, rows, regs, teams, players, played, elsewhere }) {
+  const start = Number(season.slice(0, 4))
+  const seasons = Array.from({ length: QUIET_SEASONS }, (_, i) => `${start - i}${start - i + 1}`)
+  /** @type {Map<string, Set<number>>} */ const matches = new Map() // `${id}:${season}` → fixtures
+  for (const g of rows) {
+    if (!seasons.includes(g.season)) continue
+    for (const p of [g.homePlayer1, g.homePlayer2, g.awayPlayer1, g.awayPlayer2]) {
+      const k = `${Number(p)}:${g.season}`
+      matches.set(k, (matches.get(k) || new Set()).add(g.fixture))
+    }
+  }
+  /** @type {Map<number, string>} */ const first = new Map()
+  for (const r of regs) if (!first.has(r.id) || r.season < /** @type {string} */ (first.get(r.id))) first.set(r.id, r.season)
+  const nights = (/** @type {number} */ id, /** @type {string} */ league) =>
+    seasons.reduce((n, s) => n + (elsewhere.get(`${id}:${league}:${s}`)?.size || 0), 0)
+
+  const list = []
+  for (const t of teams) {
+    for (const p of players.filter(x => x.team === t.id)) {
+      const ours = seasons.map(s => matches.get(`${p.id}:${s}`)?.size || 0)
+      if (ours.reduce((a, b) => a + b, 0) > QUIET_MAX) continue
+      const tameside = nights(p.id, 'tameside'), mcrbl = nights(p.id, 'mcrbl')
+      list.push({ id: p.id, name: fullName(p), gender: p.gender, club: t.clubName, team: t.name,
+        teamMatches: played.get(t.id)?.size || 0,
+        nominated: p.rank != null && p.rank < model.RESERVE_BASE, rank: p.rank,
+        ours, tameside, mcrbl, elsewhere: tameside + mcrbl > QUIET_MAX,
+        first: first.get(p.id) || null, isNew: first.get(p.id) === season })
+    }
+  }
+  return { seasons, max: QUIET_MAX, players: list }
 }
 
 /** Builds everything the page shows. @param {number} now ms */
@@ -167,7 +217,8 @@ async function build(now) {
   }
 
   const teamById = new Map(teams.map(t => [t.id, t]))
-  const rate = (/** @type {any} */ p) => {
+  const quiet = quietPlayers({ season, rows, regs, teams, players, played, elsewhere: input.elsewhere })
+  const rate =(/** @type {any} */ p) => {
     const s = fit.s.get(p.id), st = seen.get(p.id), at = [...(cardPos.get(p.id)?.values() || [])]
     return {
       // Average card position this season for their own team, and over how many fixtures.
@@ -264,6 +315,7 @@ async function build(now) {
           .sort((a, b) => b.games - a.games)])),
       week,
       projection,
+      quiet,
       // Read by the public event pages (TeamStrength.forecastFor): nothing in it names anyone.
       public: forecast,
       checks: checks.map(c => ({
@@ -464,7 +516,7 @@ exports.compare = async function(req, res, next) {
     ])
     /** @type {Map<number, string>} */ const nameOf = new Map()
     for (const r of regs) if (!nameOf.has(r.id) || r.season === seasonModel.current()) nameOf.set(r.id, fullName(r))
-    const link = externalLeagues.linker(regs.map(r => ({ id: r.id, name: fullName(r), gender: r.gender })))
+    const link = externalLeagues.linker(regs.map(r => ({ id: r.id, name: fullName(r), gender: r.gender, season: r.season })))
 
     /** @type {import('../utils/playerCase').CaseGame[]} */
     const games = rows.map(g => ({ league: 'stockport', fixture: g.fixture, date: new Date(g.date).toISOString().slice(0, 10),
@@ -474,7 +526,7 @@ exports.compare = async function(req, res, next) {
     for (const e of external) {
       if (e.played_on < from) continue
       const ps = [[e.home1, e.home1_gender], [e.home2, e.home2_gender], [e.away1, e.away1_gender], [e.away2, e.away2_gender]]
-        .map(([n, g]) => link(e.league, /** @type {string} */ (n), g))
+        .map(([n, g]) => link(e.league, /** @type {string} */ (n), g, e.played_on))
       if (!ps.includes(a.id) && !ps.includes(b.id)) continue
       games.push({ league: e.league, fixture: null, date: e.played_on, season: null, mixed: e.mixed, hs: e.home_score, as: e.away_score,
         home: { name: null, division: null, players: ps.slice(0, 2) }, away: { name: null, division: null, players: ps.slice(2) } })

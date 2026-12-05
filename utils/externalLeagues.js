@@ -231,34 +231,52 @@ async function tamesideLinkedAccounts() {
 // How a name is compared: brackets dropped, spaces collapsed, case ignored.
 const normName = (/** @type {string} */ s) => String(s || '').replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim().toLowerCase()
 
+// Our season name ('20262027') for a 'YYYY-MM-DD' day, turning over in August as the
+// other leagues do.
+const ourSeason = (/** @type {string} */ day) => {
+  const y = Number(day.slice(0, 4)), m = Number(day.slice(5, 7))
+  const start = m >= 8 ? y : y - 1
+  return `${start}${start + 1}`
+}
+
 /**
- * Links other leagues' names to our players. A name is ours only when exactly one of our
- * players (in any season) has it and the genders agree, or the other league does not say.
- * Anyone else is that league's own player, `${league}:${name}`. Two of ours with one name,
- * or a name that matches someone of the other gender, stays unlinked: a wrong link moves
- * two people's ratings, a missed one only loses some evidence.
- * @param {{ id: number, name: string, gender: string | null }[]} ours
+ * Links other leagues' names to our players. Of our players with the name whose gender
+ * agrees (or where either side does not say), a game links to the one registered under it
+ * in the game's season when there is exactly one, and otherwise to the only one there has
+ * ever been. Anyone else is that league's own player, `${league}:${name}`. The season
+ * matters because a player who re-registered under a new id (most did in 2022/23) is two of
+ * ours with one name: without it they are never linked. Still two in one season, or two
+ * across seasons with the game in neither, stays unlinked: a wrong link moves two people's
+ * ratings, a missed one only loses some evidence.
+ * @param {{ id: number, name: string, gender: string | null, season?: string }[]} ours
  */
 function linker(ours) {
   /** @type {Map<string, Set<number>>} */ const byName = new Map()
+  /** @type {Map<string, Set<number>>} */ const bySeason = new Map() // `${season}:${name}`
   /** @type {Map<number, string | null>} */ const genderOf = new Map()
+  const add = (/** @type {Map<string, Set<number>>} */ m, /** @type {string} */ k, /** @type {number} */ id) => {
+    const ids = m.get(k) || new Set()
+    ids.add(id)
+    m.set(k, ids)
+  }
   for (const p of ours) {
     const k = normName(p.name)
     if (!k) continue
-    const ids = byName.get(k) || new Set()
-    ids.add(p.id)
-    byName.set(k, ids)
+    add(byName, k, p.id)
+    if (p.season) add(bySeason, `${p.season}:${k}`, p.id)
     if (p.gender) genderOf.set(p.id, p.gender)
   }
-  /** @param {string} league @param {string} name @param {string | null} gender @returns {number | string} */
-  return (league, name, gender) => {
-    const k = normName(name), ids = byName.get(k)
-    if (ids && ids.size === 1) {
-      const id = /** @type {number} */ ([...ids][0])
-      if (!gender || !genderOf.get(id) || genderOf.get(id) === gender) return id
-    }
+  /** @param {string | null} gender @param {Set<number> | undefined} ids */
+  const agreeing = (gender, ids) => [...(ids || [])].filter(id => !gender || !genderOf.get(id) || genderOf.get(id) === gender)
+  /** @param {string} league @param {string} name @param {string | null} gender @param {string} [day] YYYY-MM-DD @returns {number | string} */
+  return (league, name, gender, day) => {
+    const k = normName(name)
+    const that = day ? agreeing(gender, bySeason.get(`${ourSeason(day)}:${k}`)) : []
+    if (that.length === 1) return that[0]
+    const ever = agreeing(gender, byName.get(k))
+    if (ever.length === 1) return ever[0]
     return `${league}:${k}`
   }
 }
 
-module.exports = { parseMcrblSeason, parseCard, initials, normName, linker, mcrblSeason, fetchMcrblSeason, tamesideGames, tamesideLinkedAccounts, MCRBL_URL }
+module.exports = { parseMcrblSeason, parseCard, initials, normName, linker, ourSeason, mcrblSeason, fetchMcrblSeason, tamesideGames, tamesideLinkedAccounts, MCRBL_URL }
