@@ -193,16 +193,19 @@ async function withEvents(rows, searchObj) {
 }
 
 exports.fixture_event_detail = async function(req, res, next) {
+  const notFound = () => res.status(404).render('404-error', {
+    static_path: '/static',
+    pageTitle: 'Fixture not found',
+    pageDescription: 'No fixture with that id',
+    canonical: canonicalFor(req)
+  });
+  // An id that is not a whole number is no fixture. Without this it reached Postgres as a
+  // bound parameter, failed the integer cast and came back a 500: an SQL-injection scanner
+  // (5 Dec 2026) filled Sentry with 254 of them. The query was never injectable.
+  if (!/^\d{1,9}$/.test(req.params.id)) return notFound();
   try {
     const row = await Fixture.getFixtureEventById(req.params.id);
-    if (!row.length) {
-      return res.status(404).render('404-error', {
-        static_path: '/static',
-        pageTitle: 'Fixture not found',
-        pageDescription: 'No fixture with that id',
-        canonical: canonicalFor(req)
-      });
-    }
+    if (!row.length) return notFound();
     const f = row[0];
     const { context, forecast, standings } = await eventExtras(f);
     const preview = buildPreview({ fixture: f, forecast, context, standings });

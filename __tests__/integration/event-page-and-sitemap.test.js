@@ -140,6 +140,20 @@ describe('GET /event/:id/:date-:homeTeam-:awayTeam', () => {
     expect(res.status).toBe(404);
   });
 
+  // An SQL-injection scanner sent these on 5 Dec 2026. The query binds the id, so Postgres
+  // only refused the integer cast, but each one was a 500 and a Sentry event.
+  it.each([
+    "-7289 UNION ALL SELECT NULL,'x'-- wubj7e/09122026-A-B",
+    '7289") AND EXTRACTVALUE(4852,CONCAT(0x7e,1,0x7e))-- /01012027-A-B',
+    '7289abc/01012027-A-B',
+  ])('404s an id that is not a whole number, without asking the database: %s', async (path) => {
+    Fixture.getFixtureEventById.mockRejectedValue(new Error('invalid input syntax for type integer'));
+    const res = await request(app).get('/event/' + encodeURIComponent(path).replace(/%2F/g, '/'));
+    expect(res.status).toBe(404);
+    expect(res.text).toContain('Fixture not found');
+    expect(Fixture.getFixtureEventById).not.toHaveBeenCalled();
+  });
+
   // A headless crawler opens every page in a fresh browser, so a 404 that registered the
   // service worker precached ~11 pages per dead link it followed: ~7,000 of the 16,700
   // requests in the Nov 2026 crawl.
