@@ -114,6 +114,11 @@ const CHECKS = [
     // A window rather than equality, and it also stops caring which of several drafts
     // matched: a captain filing twice is not an orphan, it is a duplicate, and the
     // question this check asks is "is there a completed fixture for this scorecard".
+    //
+    // 'void' counts as accounted for. Withdrawing a team voids its played fixtures too,
+    // keeping score and games, so on 7 Dec 2026 Racketeers A and Macclesfield A folding
+    // put all six of their filed scorecards in the digest as orphans. A voided result was
+    // set aside on purpose; the scorecard did find its fixture.
     sql: `
       SELECT s.id AS draft, to_char(s.date,'YYYY-MM-DD') AS dated,
              COALESCE(ht.name, '?#' || s."homeTeam") AS home,
@@ -127,7 +132,7 @@ const CHECKS = [
           WHERE f."homeTeam" = s."homeTeam"
             AND f."awayTeam" = s."awayTeam"
             AND f.date::date BETWEEN s.date::date - 3 AND s.date::date + 3
-            AND f.status IN ('complete', 'conceded')
+            AND f.status IN ('complete', 'conceded', 'void')
         )
       ORDER BY s.date DESC`
   },
