@@ -213,6 +213,13 @@ describe('the report-only Content-Security-Policy', () => {
     expect(connectSrc).toContain('https://eu.i.posthog.com');
   });
 
+  // blob: was only for Sentry Replay's compression worker. PostHog's recorder would need it
+  // back for canvas capture, which is off (see the comment in utils/securityHeaders.js).
+  it('allows workers from this origin only', () => {
+    const workerSrc = policy.split(';').find(d => d.trim().startsWith('worker-src'));
+    expect(workerSrc.trim()).toBe("worker-src 'self'");
+  });
+
   // The browser Sentry SDK was replaced by /client-error in Dec 2026, so its hosts went:
   // the loader and bundle from script-src, ingest and CDN from connect-src.
   it('no longer trusts any Sentry host', () => {

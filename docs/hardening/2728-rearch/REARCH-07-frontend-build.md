@@ -227,10 +227,16 @@ photo store reports that way) and beacons them to `POST /client-error`
 Every production visitor reports now, not only logged-in ones; at most ten a page, each once.
 Query strings are stripped from page, source and stack, because draft tokens are `?t=`.
 `js-de.`/`browser.sentry-cdn.com` left `script-src` and the ingest and CDN hosts left
-`connect-src`. `worker-src blob:` stays until someone checks that PostHog's recorder needs
-no blob worker. `browser-sentry-origin.test.js` became `browser-error-reporter.test.js`;
+`connect-src`. `browser-sentry-origin.test.js` became `browser-error-reporter.test.js`;
 the collector is `__tests__/integration/client-error.test.js`. `@sentry/node` and the uptime
 monitor on `/health` are unchanged.
+
+**`worker-src blob:` removed, 9 Dec 2026**, in the commit after. Every `blob:` report since
+Oct 2026 named Sentry's `bundle.tracing.replay.min.js` (`/club/61`, which loads Maps,
+among them). PostHog's recorder builds a blob worker only for canvas capture, which is off
+in the project (remote config `recordCanvas: false`). And the event page's vector map started
+no worker in Playwright against production, with `blob:` stripped from the header and with
+it kept. Turning on canvas recording in PostHog would need it back.
 
 **Decided 25 Nov 2026 (Neil): `dist/` is built in the Docker image, not committed.** The
 image installs with `npm ci --omit=dev`, so it needs a multi-stage Dockerfile: a build

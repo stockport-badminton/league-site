@@ -270,14 +270,13 @@ const OBSERVED = {
   // /sw.js, registered by pwa-head.ejs on every page.
   'worker-src': [
     "'self'",
-    // Added for Sentry Session Replay, which compressed in a Worker built from a blob URL
-    // (reported from /, /club/61 and /fixture-players in a policy without blob:, Nov
-    // 2026). The browser SDK went in Dec 2026, so the known reason is gone. It stays until
-    // someone checks that PostHog's recorder on the scorecard pages builds no blob worker:
-    // while it is allowed nothing will ever report it, and removing it is enforcing, so a
-    // recorder it blocked would just stop recording.
-    // A narrow concession: it permits a worker from a blob this origin created.
-    'blob:',
+    // No blob:. It was here for Sentry Session Replay, which compressed in a Worker built
+    // from a blob URL; every blob: report since Oct 2026 named Sentry's replay bundle, and
+    // the browser SDK went in Dec 2026. Checked 9 Dec 2026 that nothing else needs it:
+    // PostHog's recorder builds a blob worker only for canvas capture, which is off in the
+    // project (remote config `recordCanvas: false`), and the event page's vector map starts
+    // no worker at all. **Turning on canvas recording in PostHog needs blob: back here**,
+    // or recording stops silently on the scorecard pages.
   ],
   // /manifest.json, likewise.
   'manifest-src': ["'self'"],

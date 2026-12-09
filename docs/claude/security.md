@@ -118,4 +118,7 @@ back to report-only.
   This replaced Sentry's browser SDK in Dec 2026, so the CSP trusts no Sentry host;
   `@sentry/node` on the server is unchanged. No query string reaches the log (draft
   tokens travel as `?t=`).
+- **`worker-src` is `'self'` alone** (since 9 Dec 2026). Turning on canvas recording in
+  PostHog's replay settings needs `blob:` back: the recorder's canvas capture is its only
+  blob worker, and without it recording on the scorecard pages stops silently.
 
