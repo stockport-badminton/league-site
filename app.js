@@ -365,6 +365,13 @@ app.post('/csp-report', access.public, require('./middleware/rateLimit').cspRepo
   });
 });
 
+// Browser errors from monitoring.js (utils/clientErrors.js). Above globalLimiter like
+// /csp-report, so a page that throws in a loop cannot spend its visitor's budget. Sent by
+// sendBeacon, which posts a string as text/plain.
+app.post('/client-error', access.public, require('./middleware/rateLimit').clientErrorLimiter,
+  express.json({ type: ['application/json', 'text/plain'], limit: '16kb' }),
+  require('./utils/clientErrors').handler);
+
 // Cache policy for both mounts is set by cacheHeaders, so serve-static must not overwrite
 // it with its own max-age=0 (HARD-42). rootfiles keeps the default: it holds
 // manifest.json, and /sw.js above must never be cached either.

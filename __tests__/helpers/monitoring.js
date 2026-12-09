@@ -1,4 +1,4 @@
-// Shared by browser-posthog.test.js and browser-sentry-origin.test.js: render the real
+// Shared by browser-posthog.test.js and browser-error-reporter.test.js: render the real
 // header, then run the real static/beta/js/monitoring.js against the #sbl-monitoring
 // block it emitted, in a fake browser. What is under test is the shipped code and the
 // shipped config, not a copy of either written into the test.
@@ -51,19 +51,26 @@ function configBlock(html) {
 }
 
 // Run monitoring.js in a fake browser. Returns the window, what it appended to <head>,
-// and a `load()` that fires the window's load listeners.
+// a `load()` that fires the window's load listeners, `fire(type, event)` for any other
+// window event, the beacons sent (`{ url, body }`, body parsed), and what reached the
+// page's real console.error.
 function runMonitoring(html, {
   pathname = '/', hostname = 'www.stockport-badminton.co.uk', protocol = 'https:', readyState = 'loading',
 } = {}) {
   const block = configBlock(html);
   const injected = [];
-  const onLoad = [];
+  const listeners = {};
+  const beacons = [];
+  const consoleErrors = [];
   const window = {
-    addEventListener: (type, fn) => { if (type === 'load') onLoad.push(fn); },
+    addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); },
   };
   const sandbox = {
     window,
     location: { pathname, hostname, protocol },
+    navigator: { sendBeacon: (url, body) => { beacons.push({ url, body: JSON.parse(body) }); return true; } },
+    console: { error: (...args) => consoleErrors.push(args) },
+    fetch: () => { throw new Error('fetch is the fallback; sendBeacon succeeded'); },
     document: {
       readyState,
       getElementById: (id) => (id === 'sbl-monitoring' && block !== null ? { textContent: block } : null),
@@ -73,7 +80,8 @@ function runMonitoring(html, {
   };
   vm.createContext(sandbox);
   vm.runInContext(MONITORING, sandbox);
-  return { window, injected, load: () => onLoad.forEach((fn) => fn()), sandbox };
+  const fire = (type, event) => (listeners[type] || []).forEach((fn) => fn(event));
+  return { window, injected, load: () => fire('load'), fire, beacons, consoleErrors, sandbox };
 }
 
 module.exports = { renderHeader, configBlock, runMonitoring, MONITORING };

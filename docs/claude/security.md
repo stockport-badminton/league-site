@@ -110,4 +110,12 @@ back to report-only.
 - Violations POST to `/csp-report` (in `app.js`, above `globalLimiter` for the same reason
   `/healthz` is). Sentry does *not* collect these by default — that needs `report-uri`
   pointed at its security endpoint and the feature enabled, which was never set up.
+- **Browser errors POST to `/client-error`** (`utils/clientErrors.js`, beside `/csp-report`
+  and above `globalLimiter` too), sent by `static/beta/js/monitoring.js` from every
+  production page: uncaught errors, unhandled rejections and `console.error`, at most ten a
+  page. They are WARNING lines in Cloud Logging, found with
+  `jsonPayload.message:"client-error"` (the fields are under `jsonPayload.clientError`).
+  This replaced Sentry's browser SDK in Dec 2026, so the CSP trusts no Sentry host;
+  `@sentry/node` on the server is unchanged. No query string reaches the log (draft
+  tokens travel as `?t=`).
 

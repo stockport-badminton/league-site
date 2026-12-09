@@ -1,4 +1,5 @@
-// Browser monitoring: `sblTrack` on every page, and in production PostHog and Sentry.
+// Browser monitoring: `sblTrack` on every page, and in production PostHog and the error
+// reporter.
 //
 // Loaded from header.ejs, in <head> and not deferred: the scorecard wizard calls
 // sblTrack unconditionally from its Continue buttons, which exist before a deferred
@@ -48,7 +49,7 @@
   var cfg;
   try { cfg = JSON.parse(el.textContent); } catch (e) { return; }
 
-  // Are we actually the ones serving this page? Shared by Sentry and PostHog.
+  // Are we actually the ones serving this page? Shared by the error reporter and PostHog.
   //
   // The production gate is decided when the page is RENDERED, which keeps dev and test
   // renders out but cannot keep a *production* render from being saved and reopened
@@ -70,25 +71,72 @@
     (location.protocol === 'https:' || location.protocol === 'http:') &&
     (h === cfg.expectedHost || h === 'www.' + cfg.expectedHost || /\.run\.app$/.test(h));
 
-  if (cfg.sentry) {
-    // Called by Sentry's loader (deferred, in the header after this file) once the SDK
-    // is available.
-    window.sentryOnLoad = function () {
-      if (!window.sblServedByUs) return;
-      // No session replay: PostHog records the scorecard flows. Sentry's free tier is 50
-      // replays a month shared with tameside-site, which ran out within days, and a
-      // replay that starts at the error misses the OCR steps that come before it.
-      Sentry.init({
-        dsn: 'https://41a5442332daa78ebc9dba9dfe8da392@o4508301910540288.ingest.de.sentry.io/4508301914800208',
-        environment: cfg.sentry.environment,
-        tracesSampleRate: 0,
+  // Browser errors, to our own collector: POST /client-error, which writes them to Cloud
+  // Logging (utils/clientErrors.js). This replaced Sentry's browser SDK in Dec 2026. It
+  // listens from here, in <head>, so an error while the page is still loading is caught,
+  // which the deferred Sentry loader missed.
+  //
+  // Three sources: uncaught errors, unhandled promise rejections, and console.error,
+  // because the scorecard wizard reports a failed photo store that way (Sentry's
+  // console integration collected it at the 'error' level, so this keeps that).
+  //
+  // At most ten reports a page load, and an identical one only once, so a loop that
+  // throws on every frame costs ten beacons, not thousands. Errors in a browser
+  // extension's script and the bare "Script error." of a cross-origin script, which
+  // carries nothing to act on, are not sent.
+  if (cfg.errors && window.sblServedByUs) {
+    var sent = 0;
+    var seen = {};
+    var report = function (kind, message, source, line, column, stack) {
+      message = String(message || '').slice(0, 500);
+      if (!message || sent >= 10) return;
+      if (source && !/^https?:/.test(source)) return;
+      if (/^Script error\.?$/.test(message) && !source) return;
+      var key = kind + '|' + message + '|' + source + '|' + line;
+      if (seen[key]) return;
+      seen[key] = true;
+      sent++;
+      var body = JSON.stringify({
+        kind: kind,
+        message: message,
+        source: source || undefined,
+        line: line || undefined,
+        column: column || undefined,
+        stack: stack ? String(stack).slice(0, 4000) : undefined,
+        page: location.pathname,
+        environment: cfg.errors.environment,
+        account: cfg.errors.account || undefined,
       });
-      Sentry.lazyLoadIntegration('captureConsoleIntegration').then(function (integration) {
-        // Only real errors, not console.log/info/debug/warn, so stray logging does not
-        // flood the free-tier quota.
-        Sentry.addIntegration(integration({ levels: ['error'] }));
-      });
-      Sentry.setUser({ id: cfg.sentry.userId });
+      try {
+        if (navigator.sendBeacon && navigator.sendBeacon('/client-error', body)) return;
+      } catch (e) { /* fall through to fetch */ }
+      try {
+        fetch('/client-error', { method: 'POST', body: body, keepalive: true, headers: { 'Content-Type': 'text/plain' } });
+      } catch (e) { /* nothing more to try */ }
+    };
+    window.sblReportError = report;
+
+    window.addEventListener('error', function (e) {
+      report('error', e.message || (e.error && e.error.message), e.filename, e.lineno, e.colno, e.error && e.error.stack);
+    });
+    window.addEventListener('unhandledrejection', function (e) {
+      var r = e.reason;
+      report('rejection', (r && r.message) || String(r), null, null, null, r && r.stack);
+    });
+    var consoleError = console.error;
+    console.error = function () {
+      try {
+        var parts = [];
+        var stack;
+        for (var i = 0; i < arguments.length; i++) {
+          var a = arguments[i];
+          if (a instanceof Error) { parts.push(a.message); stack = stack || a.stack; }
+          else if (typeof a === 'string') parts.push(a);
+          else { try { parts.push(JSON.stringify(a)); } catch (e) { parts.push(String(a)); } }
+        }
+        report('console', parts.join(' '), null, null, null, stack);
+      } catch (e) { /* never let reporting break the caller */ }
+      return consoleError.apply(console, arguments);
     };
   }
 

@@ -145,7 +145,8 @@ as before. The Sentry DSN is a constant in the file. **The file is in `<head>` a
 `defer`:** the scorecard wizard calls `sblTrack` unconditionally from Continue buttons
 that exist before a deferred script runs, and a recorded page starts PostHog at once. It
 is small, served `immutable`, and precached by the service worker, which the offline
-snapshot pages need. `browser-posthog.test.js` and `browser-sentry-origin.test.js` now run
+snapshot pages need. `browser-posthog.test.js` and `browser-sentry-origin.test.js` (now
+`browser-error-reporter.test.js`) run
 the shipped file against the config the header renders (`__tests__/helpers/monitoring.js`)
 instead of regex-extracting snippets of inline code. `moved-scripts.spec.js` checks that
 `sblTrack` exists by `readyState === 'interactive'` (it fails with `defer`) and that
@@ -211,6 +212,25 @@ blocked nothing of ours. The only blocks were the dev server's `http:` Maps URLs
 
 Rollback: unset `CSP_ENFORCE` on the service; the allowlist, this included, goes back to
 report-only. Left for step 4: the three scorecard templates, and with them the allowance.
+
+**Checked 9 Dec 2026:** nine reports in the week after the change (2 Dec 19:30 to 9 Dec), none
+from a scorecard page and none from our code: seven extension injections (`utils.preloadCache()`
+evals, a `self['<uuid>']` sandbox eval) and two same-origin `connect-src` blocks on
+`/admin/spam` from one browser, which `'self'` would have allowed for our own page.
+
+**The browser Sentry SDK replaced, 9 Dec 2026** (decided 2 Dec). In 90 days it had caught 3
+issues, one event each, for 33 KB gzipped on every logged-in page and four CSP allowances,
+and it loaded deferred, so it missed errors during load. `monitoring.js` now listens from
+`<head>` for uncaught errors, unhandled rejections and `console.error` (the wizard's failed
+photo store reports that way) and beacons them to `POST /client-error`
+(`utils/clientErrors.js`), which logs them to Cloud Logging as `client-error:` WARNING lines.
+Every production visitor reports now, not only logged-in ones; at most ten a page, each once.
+Query strings are stripped from page, source and stack, because draft tokens are `?t=`.
+`js-de.`/`browser.sentry-cdn.com` left `script-src` and the ingest and CDN hosts left
+`connect-src`. `worker-src blob:` stays until someone checks that PostHog's recorder needs
+no blob worker. `browser-sentry-origin.test.js` became `browser-error-reporter.test.js`;
+the collector is `__tests__/integration/client-error.test.js`. `@sentry/node` and the uptime
+monitor on `/health` are unchanged.
 
 **Decided 25 Nov 2026 (Neil): `dist/` is built in the Docker image, not committed.** The
 image installs with `npm ci --omit=dev`, so it needs a multi-stage Dockerfile: a build

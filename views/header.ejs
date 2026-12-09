@@ -3,7 +3,7 @@
   <head>
 
     <%
-    /* Browser Sentry and PostHog run in production only: the same condition
+    /* Browser error reporting and PostHog run in production only: the same condition
      * instrument.js uses for the server side (Cloud Run sets K_SERVICE). Ungated, they
      * reported localhost and Playwright runs as `environment: production` (July 2026).
      *
@@ -30,8 +30,10 @@
           club: phRole === 'admin' ? (phClaims['https://my-app.example.com/club'] || null) : null,
           messerAdmin: phClaims['https://my-app.example.com/messeradmin'] === true,
         } : null,
-        // Only a logged-in member's pages report errors.
-        sentry: loggedIn ? { environment: config.NODE_ENV || 'production', userId: String(user.user_id) } : null,
+        // Browser errors go to POST /client-error (utils/clientErrors.js) from every
+        // visitor, with the account id when there is one. Sentry's browser SDK, which this
+        // replaced in Dec 2026, reported logged-in pages only.
+        errors: { environment: config.NODE_ENV || 'production', account: loggedIn ? String(user.user_id) : null },
       };
     }
     %>
@@ -39,11 +41,6 @@
     <script type="application/json" id="sbl-monitoring"><%- jsonForScript(monitoring) %></script>
     <% } %>
     <script src="<%= asset('/static/beta/js/monitoring.js') %>"></script>
-    <% if (monitoringEnabled && typeof user !== 'undefined') { %>
-      <%# Outside production the loader is never fetched, so local pages don't pay for it.
-          defer, not blocking (HARD-44); monitoring.js above has defined sentryOnLoad. %>
-      <script defer src="https://js-de.sentry-cdn.com/41a5442332daa78ebc9dba9dfe8da392.min.js" crossorigin="anonymous"></script>
-    <% } %>
 
 <%#
   Structured data (JSON-LD) arrives pre-built as `jsonLd`, an array of serialised

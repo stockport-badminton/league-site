@@ -167,9 +167,8 @@ const OBSERVED = {
     // report, which is what tells one block from another (or from an extension's).
     "'report-sample'",
 
-    'https://js-de.sentry-cdn.com',       // header.ejs — the browser Sentry loader
-    'https://browser.sentry-cdn.com',     // what that loader then fetches, plus every
-                                          // Sentry.lazyLoadIntegration call
+    // The browser Sentry loader and its bundle (js-de. and browser.sentry-cdn.com) went
+    // with the browser SDK, Dec 2026: errors go to /client-error, which is 'self'.
     'https://eu-assets.i.posthog.com',    // header.ejs — PostHog, scorecard pages only,
                                           // and the recorder it lazy-loads. Injected at
                                           // runtime, so no <script src> to grep for.
@@ -232,8 +231,7 @@ const OBSERVED = {
 
   'connect-src': [
     "'self'",
-    'https://*.ingest.de.sentry.io',      // the DSN hardcoded in header.ejs
-    'https://browser.sentry-cdn.com',
+    // Sentry's ingest and CDN hosts went with the browser SDK, Dec 2026.
     // Google Analytics' hosts (*.google-analytics.com, analytics.google.com,
     // googletagmanager, stats.g.doubleclick.net and the per-country ga-audiences
     // google.co.uk / google.ie) went with GA itself, Nov 2026 (HARD-44 item 3).
@@ -272,13 +270,13 @@ const OBSERVED = {
   // /sw.js, registered by pwa-head.ejs on every page.
   'worker-src': [
     "'self'",
-    // Sentry Session Replay compresses in a Worker built from a blob URL. Replay itself
-    // has been off since f131627 (Oct 2026: monitoring.js's Sentry.init asks for none),
-    // but the loader key in header.ejs still serves the replay bundle, which still built
-    // the worker on ordinary pages (reported from /, /club/61 and /fixture-players in a
-    // policy without blob:, Nov 2026), so this stays until the loader's Session Replay option is
-    // turned off in the Sentry project. A narrow concession: it permits a worker from a
-    // blob this origin created, not script from anywhere.
+    // Added for Sentry Session Replay, which compressed in a Worker built from a blob URL
+    // (reported from /, /club/61 and /fixture-players in a policy without blob:, Nov
+    // 2026). The browser SDK went in Dec 2026, so the known reason is gone. It stays until
+    // someone checks that PostHog's recorder on the scorecard pages builds no blob worker:
+    // while it is allowed nothing will ever report it, and removing it is enforcing, so a
+    // recorder it blocked would just stop recording.
+    // A narrow concession: it permits a worker from a blob this origin created.
     'blob:',
   ],
   // /manifest.json, likewise.

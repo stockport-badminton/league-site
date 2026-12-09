@@ -1785,7 +1785,7 @@
                 storedUrl = await ScorecardUpload.store(file);
               } catch (error) {
                 storeError = error.message;
-                // To the console as well, which browser Sentry collects. Until now this
+                // To the console as well, which monitoring.js reports to /client-error. Until now this
                 // failure went to PostHog alone, so a captain whose browser blocks
                 // PostHog left no trace of it anywhere.
                 console.error('scorecard photo could not be stored: ' + storeError);

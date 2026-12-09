@@ -121,6 +121,13 @@ const cspReportLimiter = makeLimiter({
   limit: 300,
 });
 
+// Browser error reports (utils/clientErrors.js), above globalLimiter for the same reason.
+// monitoring.js sends at most ten a page load, so this is several broken pages' worth.
+const clientErrorLimiter = makeLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 100,
+});
+
 // GET /api/live-scorecard/:id/state — the live scorecard's poll. Its own limiter, mounted
 // above globalLimiter in app.js, because the people polling it are all in one sports hall:
 // a dozen phones on the club's wifi share one public IP, and at one poll each every five
@@ -167,6 +174,7 @@ module.exports = {
   webhookLimiter,
   mediaLimiter,
   cspReportLimiter,
+  clientErrorLimiter,
   livePollLimiter,
   globalLimiter,
   keyGenerator,

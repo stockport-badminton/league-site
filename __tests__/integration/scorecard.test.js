@@ -256,7 +256,7 @@ describe('GET /scorecard-beta', () => {
     const directives = policy.split(';').map(d => d.trim());
     const scriptSrc = directives.find(d => d.startsWith('script-src '));
     expect(scriptSrc).toContain("'unsafe-inline'");
-    expect(scriptSrc).toContain('https://js-de.sentry-cdn.com');
+    expect(scriptSrc).toContain('https://eu-assets.i.posthog.com');
     expect(directives.find(d => d.startsWith('default-src '))).toBe("default-src 'self'");
     expect(policy).not.toContain('policy=inline');
   });

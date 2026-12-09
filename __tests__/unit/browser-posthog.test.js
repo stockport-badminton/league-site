@@ -3,7 +3,7 @@
 //
 // It replaced Sentry's replay because the 50-a-month quota ran out within days, mostly on
 // the stats pages, and it replaced Google Analytics in Nov 2026 (HARD-44 item 3). What matters is the gate: production, served by us, not a superadmin, nothing
-// stored in the browser, and recording only where captains enter results. As in browser-sentry-origin.test.js, this runs the gate THE
+// stored in the browser, and recording only where captains enter results. As in browser-error-reporter.test.js, this runs the gate THE
 // CODE WE SHIP (static/beta/js/monitoring.js, with the config the header renders) against
 // a fake `location`, rather than a copy of it written here.
 

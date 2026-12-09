@@ -42,7 +42,7 @@ test('every page: the service worker registers, and the offline banner appears o
 
 // Slice C: header.ejs's monitoring set-up is monitoring.js, in <head> before any page
 // script. sblTrack must exist before the scorecard wizard's buttons can be pressed, and
-// outside production it is a no-op with no PostHog, no Sentry and no config block.
+// outside production it is a no-op with no PostHog, no error reporter and no config block.
 test('every page: sblTrack is defined in <head>, and nothing reports outside production', async ({ page }) => {
   const problems = watch(page);
   await page.addInitScript(() => {
@@ -54,7 +54,7 @@ test('every page: sblTrack is defined in <head>, and nothing reports outside pro
   expect(await page.evaluate(() => window.__sblTrackAtInteractive)).toBe('function');
   expect(await page.evaluate(() => { window.sblTrack('x', {}, { leaving: true }); return true; })).toBe(true);
   expect(await page.locator('#sbl-monitoring').count()).toBe(0);
-  expect(await page.evaluate(() => typeof window.sentryOnLoad)).toBe('undefined');
+  expect(await page.evaluate(() => typeof window.sblReportError)).toBe('undefined');
   expect(await page.evaluate(() => !!window.posthog)).toBe(false);
   expect(problems).toEqual([]);
 });

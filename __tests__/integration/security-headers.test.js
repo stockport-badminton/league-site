@@ -181,8 +181,6 @@ describe('the report-only Content-Security-Policy', () => {
 
   // Each of these is forced by a named view. Grepped, not assumed.
   it.each([
-    ['https://js-de.sentry-cdn.com', 'views/header.ejs — the browser Sentry loader'],
-    ['https://browser.sentry-cdn.com', 'the bundle + lazyLoadIntegration the loader fetches'],
     ['https://eu-assets.i.posthog.com', 'views/header.ejs — PostHog, scorecard pages'],
     ['https://cdn.jsdelivr.net', 'views/elo-chart.ejs, views/player-game-stats.ejs — Chart.js'],
     ['https://cdn.quilljs.com', 'views/admin/homepage-content-form.ejs — the editor'],
@@ -211,8 +209,15 @@ describe('the report-only Content-Security-Policy', () => {
 
   it('allows the beacons the page sends', () => {
     const connectSrc = policy.split(';').find(d => d.trim().startsWith('connect-src'));
-    expect(connectSrc).toContain('sentry.io');
+    expect(connectSrc).toContain("'self'"); // /client-error, the browser error reporter
     expect(connectSrc).toContain('https://eu.i.posthog.com');
+  });
+
+  // The browser Sentry SDK was replaced by /client-error in Dec 2026, so its hosts went:
+  // the loader and bundle from script-src, ingest and CDN from connect-src.
+  it('no longer trusts any Sentry host', () => {
+    expect(policy).not.toContain('sentry-cdn.com');
+    expect(policy).not.toContain('sentry.io');
   });
 
   // Google Analytics was removed in Nov 2026 (HARD-44 item 3); PostHog does its job.
