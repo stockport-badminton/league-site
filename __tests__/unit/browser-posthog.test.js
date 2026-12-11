@@ -183,4 +183,19 @@ describe('PostHog', () => {
   it('no longer records with Sentry', () => {
     expect(MONITORING).not.toMatch(/replayIntegration|replaysSessionSampleRate/);
   });
+
+  // A content blocker can answer the array.js request with an empty script, so onload
+  // fires and window.posthog is never defined. Seen on Safari 26, 10 Dec 2026, via
+  // /client-error. Throwing there would put an error in the logs for every visitor with a
+  // blocker and bury the real ones, so the handler gives up quietly instead.
+  it('gives up quietly when a blocker loads an empty array.js', () => {
+    const { window, injected, load } = runMonitoring(anon, {
+      pathname: '/tables/All', hostname: 'www.stockport-badminton.co.uk', readyState: 'loading',
+    });
+    load();
+    const script = injected.find((el) => /posthog\.com\/static\/array\.js$/.test(el.src));
+    expect(script).toBeDefined();
+    expect(window.posthog).toBeUndefined();
+    expect(() => script.onload()).not.toThrow();
+  });
 });

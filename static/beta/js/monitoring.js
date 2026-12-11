@@ -169,6 +169,8 @@
   s.crossOrigin = 'anonymous';
   s.src = 'https://eu-assets.i.posthog.com/static/array.js';
   s.onload = function () {
+    // A content blocker can serve an empty array.js: onload fires, posthog never exists.
+    if (!window.posthog) return;
     // A recorded page uses in-memory persistence instead of cookieless mode, because
     // the recorder cannot run cookieless: that mode keeps no session in the browser, and
     // without one the recorder never starts. 'memory' still stores nothing in the
