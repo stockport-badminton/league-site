@@ -11,23 +11,19 @@ const path = require('path');
 // that adds one makes the cutover bigger (it grew by a third between 29 Oct and 25 Nov 2026,
 // all of it from new pages).
 //
-// The files still to convert each have a ceiling below. Lower it as you convert; delete
-// the line at zero. Everything else must be at zero already.
+// Every file is at zero since the scorecard templates were done (11 Dec 2026). If a file
+// ever needs a ceiling again, add it below; lower it as you convert, delete it at zero.
 //
 // NOT checked here, because doubling them up does not work and they change at the cutover
 // itself (HARD-50 step 5): `form-control` → `form-select` on a <select> (under 5 the two
 // fight), `close` → `btn-close` (the inner &times; would show), `input-group-append`,
-// `custom-control`. At the cutover this test becomes the strict guard of step 7, which
+// `custom-control`, `custom-file` (the scorecard photo picker). At the cutover this test becomes the strict guard of step 7, which
 // fails on the Bootstrap 4 name whether or not its partner is there.
 
 const ROOT = path.join(__dirname, '..', '..');
 const DIRS = ['views', 'static/beta/js'];
 
-const CEILING = {
-  'views/index-scorecard.ejs': 7,
-  'views/messer-scorecard.ejs': 4,
-  'views/populated-scorecard.ejs': 5,
-};
+const CEILING = {};
 
 const BP = '((?:sm|md|lg|xl)-)?';
 const COLOURS = 'primary|secondary|success|danger|warning|info|light|dark';

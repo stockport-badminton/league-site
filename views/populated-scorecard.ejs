@@ -62,7 +62,7 @@
           form inside it and the wizard's script, all of which are guarded by it. %>
       <% if (locals.readOnly) { hasResult = false } %>
 
-      <div class="jumbotron">
+      <div class="sbl-hero">
         <% if (locals.readOnly && locals.summary) { %>
         <h1>Scorecard received</h1>
         <p class="lead">
@@ -87,7 +87,7 @@
         <% } %>
         <% if (hasErrors) { %>
             <p>Looks like something went wrong</p>
-            <p><a class="btn btn-lg btn-danger"  data-toggle="modal" href="#signupModal">Fix Errors</a></p>
+            <p><a class="btn btn-lg btn-danger"  data-toggle="modal" data-bs-toggle="modal" href="#signupModal">Fix Errors</a></p>
             <p><%= JSON.stringify(errors) %></p>
         <% } %>
         <% if (hasScorecardData) { %>
@@ -95,7 +95,7 @@
           <p><%= JSON.stringify(scorecardData) %></p>
         <% } %>
         <% if (hasResult && !hasErrors) { %>
-        <p><a class="btn btn-lg btn-success"  data-toggle="modal" href="#signupModal">Enter Result</a></p>
+        <p><a class="btn btn-lg btn-success"  data-toggle="modal" data-bs-toggle="modal" href="#signupModal">Enter Result</a></p>
         <% } %>
         <%# The draft is written before the results secretary is emailed, and the email is
             not allowed to fail the submission (utils/afterCommit.js). So this page is
@@ -133,7 +133,7 @@
             <div class="card-body">
               <h2 class="h6"><%= locals.photoPath ? 'Replace the scorecard photo' : 'Attach a scorecard photo' %></h2>
               <div class="mb-2">
-                <label for="replace-photo-file" class="sr-only">Scorecard photo</label>
+                <label for="replace-photo-file" class="sr-only visually-hidden">Scorecard photo</label>
                 <input type="file" id="replace-photo-file" class="form-control-file">
               </div>
               <div id="replace-photo-preview" hidden>
@@ -163,7 +163,7 @@
            <% } %>
            <div class="modal-content">
              <div class="modal-header">
-               <button type="button" class="close" data-dismiss="modal" aria-hidden="true">&times;</button>
+               <button type="button" class="close" data-dismiss="modal" data-bs-dismiss="modal" aria-hidden="true">&times;</button>
                <h4 class="modal-title step-1" data-step="1">Fixture</h4>
                <h4 class="modal-title step-2" data-step="2">Home Team</h4>
                <h4 class="modal-title step-3" data-step="3">Away Team</h4>

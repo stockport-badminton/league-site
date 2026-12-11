@@ -107,6 +107,22 @@ matching at the cutover with nothing in the console (now `.js-rearrange-link` /
 `roster-edit.js`. The scorecard templates are down to 7, 5 and 4 unpaired names once
 `form-group` and `form-control` are set aside.
 
+**Scorecard templates paired 11 Dec 2026.** The 16 names in the three scorecard templates
+now carry their Bootstrap 5 partners (`data-bs-toggle`/`data-bs-dismiss` on the
+`#signupModal` openers and close buttons, `text-end`, `me-1`, `visually-hidden`), and their
+`jumbotron` is `.sbl-hero` in `custom.css`, which repeats Bootstrap 4.6's own values so it
+looks the same under both. The guard's ceilings are all zero. Checked as in step 2 with
+5.3.9 swapped in (entry, populated, Messer entry and Messer populated; desktop and phone):
+under 4 all 16 screenshots byte-identical to the control; under 5 every modal opens and
+closes, the hero keeps its padding and grey, the photo label stays hidden — and in the
+control, under 5, none of the modals opens. What is left for the cutover in these templates
+is what cannot be doubled up: 204 `<select class="form-control">`, 4 `class="close"` buttons,
+and **`custom-file` on the photo picker** (`index-scorecard.ejs`, the only use on the site;
+under 5 it falls back to the browser's own "Choose File" with the label beneath — rewrite
+as `<label class="form-label">` + `<input type="file" class="form-control">`). Not caused
+by this, seen on both Messer pages under 4 and 5 alike: a `Cannot set properties of null
+(setting 'textContent')` page error on load.
+
 ## What to do
 
 1. **Pick the version** — the newest 5.3.x at the time — and load
@@ -168,7 +184,8 @@ matching at the cutover with nothing in the console (now `.js-rearrange-link` /
    - swap the asset tags in `header.ejs` / `footer.ejs` and the precache list in `sw.ejs`;
    - `form-control` → `form-select` on every `<select>`;
    - the scorecard templates' markup, after REARCH-07 has moved their scripts, with the e2e
-     specs as the net;
+     specs as the net — now only the selects, the `close` buttons and the `custom-file`
+     photo picker (11 Dec 2026, above);
    - delete the Bootstrap 4 names that step 2 left alongside.
    - wrap the contents of the `<nav class="navbar">` in `views/nav.ejs` in a
      `<div class="container-fluid">`. Bootstrap 5's navbar takes its side padding from that

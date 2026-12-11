@@ -55,10 +55,10 @@
       }
       %>
 
-      <div class="jumbotron">
+      <div class="sbl-hero">
         <% if (hasErrors) { %>
             <p>Looks like something went wrong</p>
-            <p><a class="btn btn-lg btn-danger"  data-toggle="modal" href="#signupModal">Fix Errors</a></p>
+            <p><a class="btn btn-lg btn-danger"  data-toggle="modal" data-bs-toggle="modal" href="#signupModal">Fix Errors</a></p>
             <p><% errors.forEach(function(errorRow){ %>
                 <%= errorRow.msg %><br />
             <% }) %></p>
@@ -99,7 +99,7 @@
         <% if (hasResult && !hasErrors) { %>
         <p>Welcome to results entry. If you have any problems email the results secretary, it's more likely to be something broken than something you did wrong.<br />
         Don't worry - you can't break the website entering results!</p>
-        <p><a class="btn btn-lg btn-success"  data-toggle="modal" href="#signupModal">Enter Result</a></p>
+        <p><a class="btn btn-lg btn-success"  data-toggle="modal" data-bs-toggle="modal" href="#signupModal">Enter Result</a></p>
         <p><button type="button" class="btn btn-link p-0" id="howToVideoOpen"><%- icon('circle-play') %> New to this? Watch how it works (under 2 minutes)</button></p>
         <%# The walkthrough, in a phone (portrait) and a desktop (landscape) cut; the one that
             fits the screen is chosen when it opens. A native <dialog> rather than a second
@@ -107,7 +107,7 @@
             The videos are made from the local database with fictional teams; see
             tools/demo-video/README.md before re-recording them. %>
         <dialog id="howToVideo" class="p-0 border-0 rounded shadow" aria-label="How to enter a result">
-          <form method="dialog" class="text-right m-0"><button class="btn btn-sm btn-light m-1" aria-label="Close">&times;</button></form>
+          <form method="dialog" class="text-right text-end m-0"><button class="btn btn-sm btn-light m-1" aria-label="Close">&times;</button></form>
           <video id="howToVideoPlayer" controls playsinline preload="none"></video>
           <p class="small text-center my-2"><a href="#" id="howToVideoSwap"></a></p>
         </dialog>
@@ -182,7 +182,7 @@
          <form id="signupForm" role="form" action="<%= formAction %>" method="post">
            <div class="modal-content">
              <div class="modal-header">
-               <button type="button" class="close" data-dismiss="modal" aria-hidden="true">&times;</button>
+               <button type="button" class="close" data-dismiss="modal" data-bs-dismiss="modal" aria-hidden="true">&times;</button>
                <h4 class="modal-title step-1" data-step="1">Fixture</h4>
                <h4 class="modal-title step-2" data-step="2">Home Team</h4>
                <h4 class="modal-title step-3" data-step="3">Away Team</h4>
@@ -212,7 +212,7 @@
                        <label class="custom-file-label" for="scorecardPhoto">Choose photo or file…</label>
                      </div>
                      <div id="photoAnalysisStatus" class="mt-2" style="display:none">
-                       <span class="spinner-border spinner-border-sm text-primary mr-1"></span>
+                       <span class="spinner-border spinner-border-sm text-primary mr-1 me-1"></span>
                        <small class="text-muted">Analysing scorecard…</small>
                      </div>
                      <div id="photoAnalysisResult" class="mt-2" style="display:none"></div>
@@ -783,7 +783,7 @@
          <form id="signupForm" role="form" action="<%= formAction %>" method="post">
            <div class="modal-content">
              <div class="modal-header">
-               <button type="button" class="close" data-dismiss="modal" aria-hidden="true">&times;</button>
+               <button type="button" class="close" data-dismiss="modal" data-bs-dismiss="modal" aria-hidden="true">&times;</button>
                <h4 class="modal-title step-1" data-step="1">Fixture</h4>
                <h4 class="modal-title step-2" data-step="2">Home Team</h4>
                <h4 class="modal-title step-3" data-step="3">Away Team</h4>
