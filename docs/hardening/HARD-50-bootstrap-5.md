@@ -119,9 +119,11 @@ control, under 5, none of the modals opens. What is left for the cutover in thes
 is what cannot be doubled up: 204 `<select class="form-control">`, 4 `class="close"` buttons,
 and **`custom-file` on the photo picker** (`index-scorecard.ejs`, the only use on the site;
 under 5 it falls back to the browser's own "Choose File" with the label beneath — rewrite
-as `<label class="form-label">` + `<input type="file" class="form-control">`). Not caused
-by this, seen on both Messer pages under 4 and 5 alike: a `Cannot set properties of null
-(setting 'textContent')` page error on load.
+as `<label class="form-label">` + `<input type="file" class="form-control">`). A
+`Cannot set properties of null (setting 'textContent')` error seen on the Messer pages
+during this check was the check's own doing: it deleted the dev-only `#devDebugPanel`, whose
+`debug-panel.js` then wrote to the missing `#formState`. Hide the panel with CSS instead, as
+`e2e/scorecard-phone.spec.js` does; it is never rendered in production.
 
 ## What to do
 
