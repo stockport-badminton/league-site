@@ -35,8 +35,12 @@ const CORNER_ANCHORS = {
   // can turn the l into another letter: 25 Nov 2026 a clean, straight photo of Shell A v
   // Racketeers B was refused because Vision read "Rufe 18". Only that one letter is
   // allowed to vary, and "18" must follow on the same line, so nothing else matches.
-  RULE18:    { pattern: /R[uv][lf1iI|t]e\s+18/i, searchArea: { yMin: 0, yMax: 1 }, multiWord: true,
-               words: /^(R[uv][lf1iI|t]e|18)$/i },
+  // The 8 may be read as 3 or 9: 13 Dec 2026 two WhatsApp-compressed photos of a clean
+  // current card (Alderley Park A v College Green A) were refused because Vision read
+  // "Rule 13". No print of the card carries another rule number, and the Monkhouse card
+  // has no "(Rule …)" at all, so this lets nothing else through.
+  RULE18:    { pattern: /R[uv][lf1iI|t]e\s+1[389]/i, searchArea: { yMin: 0, yMax: 1 }, multiWord: true,
+               words: /^(R[uv][lf1iI|t]e|1[389])$/i },
   PLEASE:    { pattern: /Please/i,        searchArea: { yMin: 0, yMax: 1 } },
 };
 

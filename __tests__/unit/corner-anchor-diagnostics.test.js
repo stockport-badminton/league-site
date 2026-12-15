@@ -182,6 +182,18 @@ describe('Rule 18 when the border runs through it', () => {
     expect(found.RULE18).toBeDefined();
   });
 
+  // 13 Dec 2026: WhatsApp compression blurred the 8 and Vision read "Rule 13", twice, on a
+  // clean current card. The 8 can come back as a 3 or a 9; nothing else.
+  it.each(['13', '19'])('finds "Rule %s", a blurred 18', digits => {
+    const { found } = findAnchors(withRule(word('Rule', 0.70, 0.92), word(digits, 0.75, 0.92)), IMG_W, IMG_H);
+    expect(found.RULE18).toBeDefined();
+  });
+
+  it('does not take any number for 18', () => {
+    const { found } = findAnchors(withRule(word('Rule', 0.70, 0.92), word('12', 0.75, 0.92)), IMG_W, IMG_H);
+    expect(found.RULE18).toBeUndefined();
+  });
+
   it('still needs the 18 after it', () => {
     const { found, diagnostics } = findAnchors(withRule(word('Rufe', 0.70, 0.92), word('(', 0.75, 0.92)), IMG_W, IMG_H);
     expect(found.RULE18).toBeUndefined();
