@@ -213,9 +213,9 @@ function ransac(r, template, { fuzzy = false, minInliers = 8, tol = 0.02, iters 
 }
 
 // ── scoring against the filed draft ──────────────────────────────────────────
-async function grade(t, out) {
+async function grade(t, out, extract = extractScorecardData) {
   if (!out) return null;
-  const ex = await extractScorecardData(out);
+  const ex = await extract(out);
   const g = { scores: 0, players: 0, playerSlots: 0, teams: 0, slotsFound: !!(ex.homeSlots && ex.awaySlots) };
   const pairs = ex.pointsPairs.slice(0, 18);
   t.games.forEach(([h, a], i) => {

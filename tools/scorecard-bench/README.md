@@ -14,6 +14,9 @@ packages can be measured with the same harness that produced their numbers.
 | `run.js --prod` | The full report. Since HARD-52, `finish()` calls the reader's own `rectify` (1500 px frame); set `CANON_W=<px>` to override the width for a sweep |
 | `canon.js`, `season.js` | Frame-width sweep; acceptance by season |
 | `after53.js --prod` | HARD-53's before-and-after: `v0` against today's reader, right/wrong/blank scores, cards lost, the refusals, any-one-anchor-removed, determinism, inlier spread |
+| `measure54.js --prod` | HARD-54's before-and-after: the extractor finding labels by text only (`ex_before.js`) against today's, which places an unread label; label boxes learned two-fold. Prints the boxes for `LABEL_BOXES` |
+| `ex_before.js` | **A frozen copy of `controllers/scorecardExtraction.js` from before HARD-54**, exporting `ScorecardTemplate`. Do not regenerate it |
+| `simulate-upload.js --prod [--every N]` | Stored photos and documents through the real `analyse_scorecard` handler, in-process: statuses, refusal messages, teams, score rows and player fields from the response. Vision from the cache; the photo store and Sentry stubbed; the database only read |
 | `verify.js --prod` | Checks that the harness's `after` (cached words → today's `locateCard`) matches the real `analyseImage` on 25 stored photos (cache only, refuses a live call) |
 | `dig*.js` | One-off investigations from the review |
 | `cd_before.js` | **A frozen copy of `controllers/cornerDetection.js` from before HARD-53** (seven anchors, HARD-52's 1500 px frame), with extra exports. `v0` runs on it, and `fetch.js` uses its `autoRotate` + `runOCR`, which HARD-53 left unchanged. Do not regenerate it |
