@@ -260,7 +260,7 @@ describe('POST /api/analyse-scorecard -- document scorecards', () => {
     it('keeps an unreadable document\'s image under failed-analysis only', async () => {
       const err = new Error('could not line up');
       err.status = 422;
-      err.detail = 'Missing corner anchors: STOCKPORT=not-on-card';
+      err.detail = 'Recognised card=tameside';
       analyseImage.mockRejectedValueOnce(err);
       const logged = captureLog(['error']);
 
@@ -365,8 +365,8 @@ describe('POST /api/analyse-scorecard -- document scorecards', () => {
 // honouring rather than designing away.
 // A scorecard the reader cannot line up.
 //
-// This is what an old form looks like to the OCR: the reader locates every field from
-// four printed anchors, and a card that predates them has none. It is an ordinary
+// This is what an old form looks like to the OCR: the reader locates the card from its
+// printed words, and a card that predates them has too few. It is an ordinary
 // outcome, not a fault — but it used to come back as `500 {"error":"Missing corner
 // anchors: STOCKPORT, LEAGUE, RULE18"}`, which reads as a crash. The captain it happened
 // to gave up on the auto-fill and uploaded the photo by hand.
@@ -377,7 +377,7 @@ describe('POST /api/analyse-scorecard — a card the reader cannot line up', () 
   function anchorFailure() {
     const err = new Error('friendly text set by cornerDetection');
     err.status = 422;
-    err.detail = 'Missing corner anchors: STOCKPORT, LEAGUE, RULE18';
+    err.detail = 'Template fit: 9/58 inliers (need 20); words: HOME, AWAY, TEAM';
     return err;
   }
 
@@ -397,8 +397,8 @@ describe('POST /api/analyse-scorecard — a card the reader cannot line up', () 
       .attach('scorecard', photo(), { filename: 'card.jpg', contentType: 'image/jpeg' });
 
     expect(res.body.error).toBe('friendly text set by cornerDetection');
-    // The anchor names belong in the log, not in front of a captain.
-    expect(res.body.error).not.toMatch(/corner anchors/i);
+    // The fit's numbers belong in the log, not in front of a captain.
+    expect(res.body.error).not.toMatch(/inliers/i);
   });
 
   it('does not report it to Sentry, because it is not a fault', async () => {

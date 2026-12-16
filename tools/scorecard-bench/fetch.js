@@ -20,7 +20,9 @@ vision.ImageAnnotatorClient.prototype.documentTextDetection = async function (bu
   return res;
 };
 
-const cd = require(HERE + '/cd_copy.js');
+// autoRotate and runOCR are private to the reader; HARD-53 left them unchanged, and the
+// Vision cache is keyed on their output.
+const cd = require(HERE + '/cd_before.js');
 const { S3Client, GetObjectCommand } = require(R + '/node_modules/@aws-sdk/client-s3');
 const { photoKeyFromStored } = require(R + '/utils/scorecardPhoto');
 const { extractEmbeddedImage } = require(R + '/utils/documentImage');

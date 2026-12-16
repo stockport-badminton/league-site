@@ -80,7 +80,7 @@ const JPEG = Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffer.alloc(
 const unreadable = () => {
   const err = new Error('The reader could not line up this scorecard…');
   err.status = 422;
-  err.detail = 'Missing corner anchors: DATE="DATE"@(0.2,0.62) outside[yMin=0,yMax=0.45]';
+  err.detail = 'Template fit: 14/58 inliers (need 20); words: STOCKPORT, LEAGUE, DATE';
   return err;
 };
 

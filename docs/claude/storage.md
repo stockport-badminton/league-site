@@ -52,10 +52,10 @@ captain's first two photos failed and the third worked, and diagnosing it meant 
 from the only image that survived — the one that had, by definition, succeeded. That
 cannot answer what was different about the two that did not.
 
-The message now distinguishes *we refused it* from *it was not there*
-(`cornerDetection.findAnchors`), and this is what makes that message checkable: a log line
-saying `outside[yMax=0.45]` is only believable if somebody can look at the photo it
-describes. The key is logged beside the failure so the two find each other.
+A refusal's log line says how close the card came: `Template fit: 14/58 inliers (need
+20); words: …` from `cornerDetection.locateCard` (HARD-53), or `Recognised card=monkhouse`
+for a print the reader does not support. That is only believable if somebody can look at
+the photo it describes. The key is logged beside the failure so the two find each other.
 
 **Retention is the whole reason it is a separate prefix.** A scorecard photograph carries
 twelve players' names and both captains' signatures, which is why HARD-02b made every

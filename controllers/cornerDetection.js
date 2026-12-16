@@ -1,6 +1,6 @@
 // Perspective correction via coordinate transform.
-// Detects 7 fixed-text anchors on the scorecard, computes a homography from
-// the inferred quadrilateral corners to a destination rectangle, then applies
+// Fits the card from the printed words Vision reads (a template of 58 of them, HARD-53),
+// computes a homography from the card's corners to a fixed-width rectangle, then applies
 // that transform to the text-block coordinates — no image warping, no opencv.
 
 const vision = require('@google-cloud/vision');
@@ -9,177 +9,34 @@ const sharp  = require('sharp');
 
 const visionClient = new vision.ImageAnnotatorClient();
 
-// ── Corner anchors (fixed printed text on the scorecard template) ─────────────
-
-const CORNER_ANCHORS = {
-  // yMax was 0.3 until 16 Sep 2026, and DATE was by a distance the tightest anchor on the
-  // card: measured on a real photograph that PASSED, it sat at y=0.267 against that 0.3
-  // bound — 0.033 of headroom, where STOCKPORT had 0.125, LEAGUE 0.157 and SIGNATURE 0.170.
-  //
-  // That is structural rather than bad luck. `DATE:` is printed below the title block, so
-  // of the three anchors sharing the top band it is always the lowest, and `autoRotate`
-  // grows the canvas by about a quarter with white padding on a sideways photo — so the
-  // bound is measured against a padded frame rather than against the card.
-  //
-  // 0.45 costs nothing: exactly one word on the card matches this pattern, checked against
-  // the full OCR output, so a wider band cannot pick the wrong thing. It is insurance on
-  // the one anchor that had none, not a fix for a diagnosed failure — see the note on
-  // findAnchors for why that morning's failure could not be diagnosed at all.
-  DATE:      { pattern: /DATE\s*/i,       searchArea: { yMin: 0, yMax: 0.45 } },
-  SIGNATURE: { pattern: /^Signature$/i,   searchArea: { yMin: 0.6, yMax: 1 } },
-  STOCKPORT: { pattern: /^Stockport$/i,   searchArea: { yMin: 0, yMax: 0.3 } },
-  LEAGUE:    { pattern: /^League$/i,      searchArea: { yMin: 0, yMax: 0.3, xMin: 0.5, xMax: 1 } },
-  WON_BY:    { pattern: /WON\s+BY/i,     searchArea: { yMin: 0.1, yMax: 0.5, xMin: 0.6, xMax: 1 }, multiWord: true,
-               words: /^(WON|BY)$/ },
-  // The table's right-hand border runs through "(Rule 18)" on some prints, and the stroke
-  // can turn the l into another letter: 25 Nov 2026 a clean, straight photo of Shell A v
-  // Racketeers B was refused because Vision read "Rufe 18". Only that one letter is
-  // allowed to vary, and "18" must follow on the same line, so nothing else matches.
-  // The 8 may be read as 3 or 9: 13 Dec 2026 two WhatsApp-compressed photos of a clean
-  // current card (Alderley Park A v College Green A) were refused because Vision read
-  // "Rule 13". No print of the card carries another rule number, and the Monkhouse card
-  // has no "(Rule …)" at all, so this lets nothing else through.
-  RULE18:    { pattern: /R[uv][lf1iI|t]e\s+1[389]/i, searchArea: { yMin: 0, yMax: 1 }, multiWord: true,
-               words: /^(R[uv][lf1iI|t]e|1[389])$/i },
-  PLEASE:    { pattern: /Please/i,        searchArea: { yMin: 0, yMax: 1 } },
-};
-
-const REQUIRED_ANCHORS = ['DATE', 'SIGNATURE', 'STOCKPORT', 'LEAGUE', 'WON_BY', 'RULE18', 'PLEASE'];
-
-// ── Anchor search helpers ─────────────────────────────────────────────────────
-
-function inSearchArea(block, area, imgW, imgH) {
-  if (!area) return true;
-  const ny = block.centerY / imgH;
-  const nx = block.centerX / imgW;
-  return (area.yMin === undefined || ny >= area.yMin)
-      && (area.yMax === undefined || ny <= area.yMax)
-      && (area.xMin === undefined || nx >= area.xMin)
-      && (area.xMax === undefined || nx <= area.xMax);
-}
-
-function findMultiWordAnchor(blocks, anchor) {
-  const WORD_SPACING = 150;
-  const Y_TOL = 50;
-  const candidates = blocks.filter(b => anchor.words.test(b.text));
-  const sorted = [...candidates].sort((a, b) =>
-    Math.abs(a.centerY - b.centerY) < Y_TOL ? a.centerX - b.centerX : a.centerY - b.centerY
-  );
-  for (let i = 0; i < sorted.length; i++) {
-    let combined = sorted[i].text;
-    let parts = [sorted[i]];
-    let cur = sorted[i];
-    for (let j = i + 1; j < sorted.length; j++) {
-      const nxt = sorted[j];
-      const sameLine = Math.abs(nxt.centerY - cur.centerY) < Y_TOL;
-      const gap = nxt.bounds[0].x - cur.bounds[1].x;
-      if (sameLine && gap >= 0 && gap < WORD_SPACING) {
-        combined += ' ' + nxt.text;
-        parts.push(nxt);
-        cur = nxt;
-        if (anchor.pattern.test(combined)) {
-          const first = parts[0], last = parts[parts.length - 1];
-          return {
-            text: combined,
-            bounds: { 0: first.bounds[0], 1: last.bounds[1], 2: last.bounds[2], 3: first.bounds[3] },
-            confidence: parts.reduce((s, b) => s + b.confidence, 0) / parts.length,
-            centerX: (first.centerX + last.centerX) / 2,
-            centerY: (first.centerY + last.centerY) / 2,
-            width: last.bounds[1].x - first.bounds[0].x,
-            height: last.bounds[2].y - first.bounds[0].y,
-          };
-        }
-      } else { break; }
-    }
-  }
-  return null;
-}
-
-// Look for one anchor among the blocks it is allowed to be in.
-function matchIn(blocks, anchor) {
-  return anchor.multiWord
-    ? findMultiWordAnchor(blocks, anchor)
-    : blocks.find(b => anchor.pattern.test(b.text) && b.text.length <= 20) || null;
-}
-
-/**
- * Locate every corner anchor, and say WHY each missing one is missing.
- *
- * The diagnostics half exists because "Missing corner anchors: DATE" is not enough to act
- * on. It conflates two failures that want opposite fixes:
- *
- *   no-text-matched     the words are not on the card at all — a bad photo, glare, a
- *                       crease, or an older version of the form. Nothing we can tune.
- *   outside-search-area the text IS there and we refused it for being in the wrong part of
- *                       the frame. That is our threshold being wrong, not the photo.
- *
- * On 16 Sep 2026 a captain's first two photos failed on DATE and the third worked, and
- * telling those two cases apart afterwards meant re-running the whole pipeline by hand
- * against a stored image that had, by definition, succeeded. The position is recorded
- * normalised (0-1) so it can be read straight against the search area beside it.
- */
-function findAnchors(textBlocks, imgW, imgH) {
-  const found = {};
-  const diagnostics = {};
-
-  for (const [name, anchor] of Object.entries(CORNER_ANCHORS)) {
-    const inArea = textBlocks.filter(b => inSearchArea(b, anchor.searchArea, imgW, imgH));
-    const m = matchIn(inArea, anchor);
-    if (m) { found[name] = m; continue; }
-
-    // Missing. Ask the cheaper question: is the text anywhere on the card at all?
-    const anywhere = matchIn(textBlocks, anchor);
-    diagnostics[name] = anywhere
-      ? {
-          reason: 'outside-search-area',
-          text: anywhere.text,
-          at: { x: +(anywhere.centerX / imgW).toFixed(3), y: +(anywhere.centerY / imgH).toFixed(3) },
-          searchArea: anchor.searchArea,
-        }
-      : { reason: 'no-text-matched' };
-  }
-
-  return { found, diagnostics };
-}
-
-// One line per missing anchor, for the log. Deliberately terse: this ends up in Cloud
-// Logging next to the request, where the useful thing is a number to compare with a bound.
-function describeMissing(diagnostics, missing) {
-  return missing.map(name => {
-    const d = diagnostics[name];
-    if (!d) return name;
-    if (d.reason === 'no-text-matched') return `${name}=not-on-card`;
-    const a = d.searchArea || {};
-    const bounds = ['yMin', 'yMax', 'xMin', 'xMax']
-      .filter(k => a[k] !== undefined).map(k => `${k}=${a[k]}`).join(',');
-    return `${name}="${d.text}"@(${d.at.x},${d.at.y}) outside[${bounds}]`;
-  }).join(' ');
-}
-
 // ── Cards the reader cannot line up, and knows it cannot ─────────────────────
 //
-// Two kinds of card come in that will never have the anchors, however they are
-// photographed, and the generic message sends a captain the wrong way for both: it leads
-// with "cropped or taken at an angle", so they retake the photo, fail identically, and
-// give up. Measured over Sep 2026, these two were the only corner-anchor failures there
-// were.
+// Three kinds of card come in that the reader must not fill in from, however they are
+// photographed, and the generic message sends a captain the wrong way for all of them: it
+// leads with "cropped or taken at an angle", so they retake the photo, fail identically,
+// and give up.
 //
 //   monkhouse  The old Monkhouse Intersport sponsor's print. Same grid, but no league
-//              title and "a 7 day rule" where the current card says "(Rule 18)" — so
-//              STOCKPORT, LEAGUE and RULE18 are all missing. Tatton 8 Sep, Manor 29 Sep.
+//              title and "a 7 day rule" where the current card says "(Rule 18)". Tatton
+//              8 Sep, Manor 29 Sep. It shares the grid, so it fits 19–38 of the template's
+//              words and would be accepted and read if this did not run first (HARD-53).
 //              Reading it is deliberately NOT supported: it is years out of date, and
 //              the right outcome is that clubs stop using it.
 //   tameside   The other league's card, uploaded by a captain who plays in both
 //              (Aerospace, 30 Sep).
 //   spreadsheet  The old Excel scoresheet, printed and filled in by hand — "Welcome to
 //              your new scoresheet", XD pos. columns, a rubbers column and the
-//              instructions down the right. A different layout entirely, with none of the
-//              anchors. Racketeers A v B, 1 Oct. Not supported, for the Monkhouse reason.
+//              instructions down the right. A different layout entirely, sharing few of the
+//              template's words (6–9 fit). Racketeers A v B, 1 Oct. Not supported, for the
+//              Monkhouse reason.
 //              Keyed on two of its printed words rather than one, because none of them is
 //              as unmistakable as "Monkhouse" and the current card prints none of them.
 //
-// Only consulted once the anchors are already missing, so a player called Monkhouse on a
-// card that reads fine changes nothing.
+// This runs FIRST, before the template fit (HARD-53), so it now sees every genuine card
+// too. Over all 661 filed cards since 2024/25 it named exactly the 130 foreign ones (75
+// Monkhouse, 55 spreadsheet) and none of them read STOCKPORT. So a card that reads
+// STOCKPORT is ours, whatever else is written on it: a player or team called Monkhouse,
+// or a Tameside team named on a Stockport card, must not get it refused.
 const CARD_MESSAGES = {
   monkhouse:
     'This is the old Monkhouse Intersport version of the scorecard, which the reader ' +
@@ -199,35 +56,12 @@ const CARD_MESSAGES = {
 
 function recogniseCard(textBlocks) {
   const has = re => textBlocks.some(b => re.test(b.text || ''));
+  if (has(/^stockport$/i)) return null;
   if (has(/monkhouse/i)) return 'monkhouse';
   if (has(/^tameside$/i)) return 'tameside';
   const SPREADSHEET_WORDS = [/^scoresheet\W*$/i, /^welcome$/i, /^calculating\W*$/i, /^rubbers$/i, /^XD$/];
   if (SPREADSHEET_WORDS.filter(has).length >= 2) return 'spreadsheet';
   return null;
-}
-
-// ── Geometry ──────────────────────────────────────────────────────────────────
-
-function lineIntersection(p1, p2, p3, p4) {
-  const denom = (p1.x - p2.x) * (p3.y - p4.y) - (p1.y - p2.y) * (p3.x - p4.x);
-  if (Math.abs(denom) < 1e-10) return null;
-  const t = ((p1.x - p3.x) * (p3.y - p4.y) - (p1.y - p3.y) * (p3.x - p4.x)) / denom;
-  return { x: p1.x + t * (p2.x - p1.x), y: p1.y + t * (p2.y - p1.y) };
-}
-
-function quadCorners(sides) {
-  return sides.map((s, i) => lineIntersection(s.p1, s.p2, sides[(i + 1) % 4].p1, sides[(i + 1) % 4].p2));
-}
-
-// The card's size in the photo, from its longer edges. Unrounded: rectify uses only the
-// ratio, so the same card photographed at two sizes gets the same frame.
-function destDimensions(corners) {
-  const [tl, tr, br, bl] = corners;
-  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  return {
-    width:  Math.max(dist(tl, tr), dist(bl, br)),
-    height: Math.max(dist(tl, bl), dist(tr, br)),
-  };
 }
 
 // ── Homography (pure JS) ──────────────────────────────────────────────────────
@@ -283,6 +117,189 @@ function transformBlocks(blocks, h) {
       height:  Math.max(...ys) - Math.min(...ys),
     };
   });
+}
+
+// ── Fitting the card from its printed words (HARD-53) ────────────────────────
+//
+// The card is located by every printed word Vision reads that the template knows about:
+// 58 of them (title, DATE, the section labels, TOTALS, the signature line, the "Please
+// register…" sentence), each at its position as a fraction of the corrected card. A
+// homography that puts the most of them in the right place wins; misreads, handwriting
+// written over a label and missing words are simply outliers.
+//
+// This replaced seven named anchor words that ALL had to be read, each defining a corner
+// line. Each was read on 96–99% of cards but all seven on only 86%, so one misread lost
+// the card: "Rufe 18" (25 Nov 2026), "Rule 13" (13 Dec), `Eignature`, a name written over
+// WON BY, a cropped title. Over the 520 genuine cards filed since 2024/25 the fit accepts
+// 517 against 447, and none that the anchors accepted is lost. Measured in
+// docs/scorecard-anchor-review-2026-12.md; rebuild the template with
+// tools/scorecard-template.js.
+//
+// Matching is exact, on the word upper-cased with only letters and digits kept. Fuzzy
+// matching was measured and adds nothing, and it lets more foreign cards fit.
+
+const TEMPLATE = require('./scorecardTemplate.json');
+
+const FIT = {
+  iters: 1500,        // random 4-word samples tried
+  tol: 0.02,          // an inlier lands within 2% of the card of its template position
+  minSpread: 0.08,    // a sample's template points are at least this far apart
+  minInliers: 20,     // fewer and the card is refused: at 20 the three refused genuine
+                      // cards are partial shots with nothing readable below the header
+};
+
+const normWord = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+// Least-squares homography (h22 = 1) from any number of point pairs, with Hartley
+// normalisation so photo pixels and 0–1 template fractions solve together stably.
+// Returns a 3x3 matrix flattened row-major, or null if the points are degenerate.
+function solveLS(src, dst) {
+  const norm = pts => {
+    const mx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
+    const my = pts.reduce((s, p) => s + p.y, 0) / pts.length;
+    const d = pts.reduce((s, p) => s + Math.hypot(p.x - mx, p.y - my), 0) / pts.length || 1;
+    const k = Math.SQRT2 / d;
+    return { pts: pts.map(p => ({ x: (p.x - mx) * k, y: (p.y - my) * k })), T: [k, 0, -mx * k, 0, k, -my * k, 0, 0, 1] };
+  };
+  const a = norm(src), b = norm(dst);
+  const AtA = Array.from({ length: 8 }, () => new Array(8).fill(0)), Atb = new Array(8).fill(0);
+  a.pts.forEach((p, i) => {
+    const q = b.pts[i];
+    for (const r of [[p.x, p.y, 1, 0, 0, 0, -q.x * p.x, -q.x * p.y, q.x],
+                     [0, 0, 0, p.x, p.y, 1, -q.y * p.x, -q.y * p.y, q.y]]) {
+      for (let i2 = 0; i2 < 8; i2++) {
+        Atb[i2] += r[i2] * r[8];
+        for (let j = 0; j < 8; j++) AtA[i2][j] += r[i2] * r[j];
+      }
+    }
+  });
+  const h = gauss(AtA, Atb);
+  if (!h) return null;
+  const inv = T => { const k = T[0]; return [1 / k, 0, -T[2] / k, 0, 1 / k, -T[5] / k, 0, 0, 1]; };
+  const H = mul3(inv(b.T), mul3([...h, 1], a.T));
+  return H.map(v => v / H[8]);
+}
+
+function gauss(A, b) {
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    if (Math.abs(M[p][c]) < 1e-12) return null;
+    [M[c], M[p]] = [M[p], M[c]];
+    for (let r = c + 1; r < n; r++) {
+      const f = M[r][c] / M[c][c];
+      for (let j = c; j <= n; j++) M[r][j] -= f * M[c][j];
+    }
+  }
+  const x = new Array(n);
+  for (let i = n - 1; i >= 0; i--) {
+    x[i] = M[i][n];
+    for (let j = i + 1; j < n; j++) x[i] -= M[i][j] * x[j];
+    x[i] /= M[i][i];
+  }
+  return x;
+}
+
+function mul3(A, B) {
+  const C = new Array(9).fill(0);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) C[i * 3 + j] += A[i * 3 + k] * B[k * 3 + j];
+  return C;
+}
+
+const apply3 = (H, x, y) => {
+  const d = H[6] * x + H[7] * y + H[8];
+  return { x: (H[0] * x + H[1] * y + H[2]) / d, y: (H[3] * x + H[4] * y + H[5]) / d };
+};
+
+// Seeded from the input, so the same photo always gives the same answer.
+function lcg(seed) {
+  let s = seed >>> 0;
+  return () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+}
+
+/**
+ * Fit the template to the words read from a photo.
+ *
+ * @returns {{ ok: boolean, inliers: number, words: string[], corners?: {x:number,y:number}[] }}
+ *   corners: the card's TL, TR, BR, BL in photo pixels, present when ok.
+ */
+function fitTemplate(textBlocks, template = TEMPLATE) {
+  const pairs = [];
+  textBlocks.forEach((b, bi) => {
+    const w = normWord(b.text);
+    if (w.length < 2) return;
+    template.forEach((p, pi) => {
+      if (w === p.w) pairs.push({ bi, pi, x: b.centerX, y: b.centerY, u: p.u, v: p.v });
+    });
+  });
+  if (pairs.length < 4) return { ok: false, inliers: 0, words: [] };
+
+  // One card word per template point and vice versa, the closest first.
+  const inliersOf = H => {
+    const cand = [];
+    for (const q of pairs) {
+      const p = apply3(H, q.x, q.y);
+      const e = Math.hypot(p.x - q.u, p.y - q.v);
+      if (e < FIT.tol) cand.push({ q, e });
+    }
+    cand.sort((a, b) => a.e - b.e);
+    const usedB = new Set(), usedP = new Set(), out = [];
+    for (const { q } of cand) {
+      if (usedB.has(q.bi) || usedP.has(q.pi)) continue;
+      usedB.add(q.bi); usedP.add(q.pi); out.push(q);
+    }
+    return out;
+  };
+  const toTemplate = set => solveLS(set.map(q => ({ x: q.x, y: q.y })), set.map(q => ({ x: q.u, y: q.v })));
+
+  const rand = lcg(textBlocks.length * 7919 + pairs.length);
+  let best = [];
+  for (let it = 0; it < FIT.iters; it++) {
+    const sample = [];
+    for (let k = 0; k < 20 && sample.length < 4; k++) {
+      const q = pairs[Math.floor(rand() * pairs.length)];
+      if (sample.some(o => o.bi === q.bi || o.pi === q.pi || Math.hypot(o.u - q.u, o.v - q.v) < FIT.minSpread)) continue;
+      sample.push(q);
+    }
+    if (sample.length < 4) continue;
+    const H = toTemplate(sample);
+    if (!H) continue;
+    const inl = inliersOf(H);
+    if (inl.length > best.length) best = inl;
+  }
+  const wordsOf = set => [...new Set(set.map(q => template[q.pi].w))];
+  if (best.length < 4) return { ok: false, inliers: best.length, words: wordsOf(best) };
+
+  // Refit on the inliers, twice.
+  for (let k = 0; k < 2; k++) {
+    const H = toTemplate(best);
+    if (!H) return { ok: false, inliers: best.length, words: wordsOf(best) };
+    const again = inliersOf(H);
+    if (again.length >= best.length) best = again;
+  }
+  const words = wordsOf(best);
+  if (best.length < FIT.minInliers) return { ok: false, inliers: best.length, words };
+
+  // The card's corners in the photo: the unit square, mapped back.
+  const back = solveLS(best.map(q => ({ x: q.u, y: q.v })), best.map(q => ({ x: q.x, y: q.y })));
+  if (!back) return { ok: false, inliers: best.length, words };
+  const corners = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => apply3(back, u, v));
+  if (corners.some(c => !Number.isFinite(c.x) || !Number.isFinite(c.y))) {
+    return { ok: false, inliers: best.length, words };
+  }
+  return { ok: true, inliers: best.length, words, corners };
+}
+
+// The card's size in the photo, from its longer edges. Unrounded: rectify uses only the
+// ratio, so the same card photographed at two sizes gets the same frame.
+function destDimensions(corners) {
+  const [tl, tr, br, bl] = corners;
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  return {
+    width:  Math.max(dist(tl, tr), dist(bl, br)),
+    height: Math.max(dist(tl, bl), dist(tr, br)),
+  };
 }
 
 // ── Vision call, with Google's capacity refusal retried ──────────────────────
@@ -437,46 +454,47 @@ async function runOCR(imageBuffer) {
 
 async function analyseImage(imageBuffer) {
   const rotated = await autoRotate(imageBuffer);
-  const { textBlocks, imgW, imgH } = await runOCR(rotated);
+  const { textBlocks } = await runOCR(rotated);
+  return locateCard(textBlocks);
+}
 
-  const { found: anchors, diagnostics } = findAnchors(textBlocks, imgW, imgH);
-  const missing = REQUIRED_ANCHORS.filter(a => !anchors[a]);
-  if (missing.length > 0) {
-    // Not a fault. The reader locates every field by these four printed anchors, so a
-    // photo it cannot line up is one of: cropped, at an angle, or — the case that
-    // actually happened — an older version of the scorecard that does not carry them.
-    //
-    // Carries `status` so the route answers 4xx rather than 500. It went out as a 500
-    // with this raw message, and a captain who reads "Missing corner anchors:
-    // STOCKPORT, LEAGUE, RULE18" learns nothing except that the site is broken; the one
-    // it happened to abandoned the auto-fill and uploaded by hand. `detail` keeps the
-    // anchor names for the log, where they are the useful half.
-    const card = recogniseCard(textBlocks);
-    const err = new Error(CARD_MESSAGES[card] ||
-      'The reader could not line up this scorecard, so it cannot fill the form in for ' +
-      'you. That usually means the photo is cropped or taken at an angle, or that the ' +
-      'card is an older version of the form. Take a straight-on photo of the whole ' +
-      'card and try again, or just carry on and fill the form in yourself — you can ' +
-      'still attach the photo at the end.'
-    );
+const CANNOT_LINE_UP =
+  'The reader could not line up this scorecard, so it cannot fill the form in for ' +
+  'you. That usually means the photo is cropped or taken at an angle, or that the ' +
+  'card is an older version of the form. Take a straight-on photo of the whole ' +
+  'card and try again, or just carry on and fill the form in yourself — you can ' +
+  'still attach the photo at the end.';
+
+// Everything after the Vision call: the words read from the photo -> the words in the
+// corrected frame, or a refusal. Pure, so the tests run it on synthetic words.
+//
+// A refusal is not a fault. It carries `status` so the route answers 4xx rather than 500:
+// it once went out as a 500 with the raw detail as its message, and a captain who reads a
+// list of missing words learns nothing except that the site is broken. `detail` is the
+// log's half: the inlier count against the threshold, and the template words that fitted,
+// so a refusal says whether the card was barely there or nearly made it.
+function locateCard(textBlocks) {
+  const card = recogniseCard(textBlocks);
+  if (card) {
+    const err = new Error(CARD_MESSAGES[card]);
     err.status = 422;
-    err.detail = `Missing corner anchors: ${describeMissing(diagnostics, missing)}` +
-      (card ? ` card=${card}` : '');
+    err.detail = `Recognised card=${card}`;
     err.card = card;
-    err.anchorDiagnostics = diagnostics;
     throw err;
   }
 
-  const a = anchors;
-  const sides = [
-    { p1: a.DATE.bounds[0],      p2: a.SIGNATURE.bounds[0] },
-    { p1: a.STOCKPORT.bounds[0], p2: a.LEAGUE.bounds[1] },
-    { p1: { x: a.WON_BY.bounds[1].x + a.WON_BY.width / 2, y: a.WON_BY.bounds[1].y },
-      p2: { x: a.RULE18.bounds[2].x + a.RULE18.width,      y: a.RULE18.bounds[2].y } },
-    { p1: a.PLEASE.bounds[3],    p2: a.RULE18.bounds[2] },
-  ];
+  const fit = fitTemplate(textBlocks);
+  if (!fit.ok) {
+    const err = new Error(CANNOT_LINE_UP);
+    err.status = 422;
+    err.detail = `Template fit: ${fit.inliers}/${TEMPLATE.length} inliers ` +
+      `(need ${FIT.minInliers}); words: ${fit.words.join(', ') || 'none'}`;
+    err.card = null;
+    err.inliers = fit.inliers;
+    throw err;
+  }
 
-  return rectify(textBlocks, quadCorners(sides));
+  return rectify(textBlocks, fit.corners);
 }
 
 // The corrected frame is always CORRECTED_WIDTH pixels wide, whatever the photo (HARD-52).
@@ -510,10 +528,10 @@ function rectify(textBlocks, corners) {
   };
 }
 
-// rectify, findAnchors, CORNER_ANCHORS and describeMissing are exported for the tests: the
-// diagnostic logic is worth testing without a Vision call and a real photograph.
+// locateCard, fitTemplate and rectify are exported for the tests: the geometry and the
+// refusals are worth testing without a Vision call and a real photograph.
 module.exports = {
-  analyseImage, rectify, CORRECTED_WIDTH,
-  findAnchors, describeMissing, recogniseCard, CORNER_ANCHORS, REQUIRED_ANCHORS,
+  analyseImage, locateCard, fitTemplate, rectify, recogniseCard, normWord,
+  CORRECTED_WIDTH, FIT, TEMPLATE,
   detectText, VISION_RETRY_DELAYS_MS,
 };

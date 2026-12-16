@@ -5,7 +5,10 @@ process.chdir(R);
 require(R + '/tools/lib/loadEnv').loadEnv({ prodOnly: 'controller config' });
 const fs = require('fs'), path = require('path');
 const HERE = __dirname;
-const cd = require(HERE + '/cd_copy.js');
+// The reader as it was before HARD-53 (seven anchors, HARD-52's 1500 px frame), frozen:
+// v0 is "production before". `after` below is the real controllers/cornerDetection.js.
+const cd = require(HERE + '/cd_before.js');
+const real = require(R + '/controllers/cornerDetection');
 const { extractScorecardData } = require(R + '/controllers/scorecardExtraction');
 const { _matching: M } = require(R + '/controllers/scorecardAnalysisController');
 const { distance } = require(R + '/node_modules/fastest-levenshtein');
@@ -241,4 +244,10 @@ async function grade(t, out) {
   return g;
 }
 
-module.exports = { CANON, recs, v0, v1, ransac, learnTemplate, grade, cd, normWord, lev, allowed, fuzzyIs, ap, solveLS };
+// The reader today: recogniseCard first, then the template fit, then rectify.
+function after(r) {
+  try { return { ok: true, out: real.locateCard(r.textBlocks) }; }
+  catch (err) { if (err.status !== 422) throw err; return { ok: false, card: err.card, detail: err.detail, inliers: err.inliers }; }
+}
+
+module.exports = { CANON, recs, v0, v1, after, real, ransac, learnTemplate, grade, cd, normWord, lev, allowed, fuzzyIs, ap, solveLS };

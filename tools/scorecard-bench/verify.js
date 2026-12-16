@@ -21,11 +21,11 @@ const s3 = new S3Client({ region: 'eu-west-1' });
     let buf = Buffer.from(await o.Body.transformToByteArray());
     if (/\.(pdf|docx)$/i.test(x.t.key)) buf = (await extractEmbeddedImage(buf, x.t.key)).buffer;
     let real; try { real = await analyseImage(buf); } catch (e) { real = { err: e.detail || e.message }; }
-    const mine = E.v0(x.r);
+    const mine = E.after(x.r);   // the cached words through today's locateCard
     const ok = real.err ? !mine.ok : (mine.ok && real.imageWidth === mine.out.imageWidth && real.imageHeight === mine.out.imageHeight
       && Math.abs(real.textBlocks[5].centerX - mine.out.textBlocks[5].centerX) < 1e-6);
     ok ? same++ : diff++;
-    if (!ok) console.log('DIFF', x.t.id, real.err || real.imageWidth, mine.ok ? mine.out.imageWidth : mine.missing);
+    if (!ok) console.log('DIFF', x.t.id, real.err || real.imageWidth, mine.ok ? mine.out.imageWidth : mine.detail);
   }
   console.log(`identical ${same}, different ${diff}`);
   process.exit(0);

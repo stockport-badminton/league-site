@@ -10,12 +10,13 @@ packages can be measured with the same harness that produced their numbers.
 | File | What it does |
 |---|---|
 | `fetch.js --prod [--limit N]` | Filed drafts with a photo since 2024-08-01, plus the two refused photos of 13 Dec → S3 → the reader's `autoRotate` + `runOCR`. **The only script that calls Vision**, and only for an image not already cached. Writes `generated/truth.json` and `generated/blocks/<draftId>.json` |
-| `eval.js` | Library: production anchors (`v0`), fuzzy anchors (`v1`), template learner, RANSAC fit, and `grade()` against a filed draft |
+| `eval.js` | Library: the old seven-anchor reader (`v0`), fuzzy anchors (`v1`), template learner, the reference RANSAC fit, `after` (today's real `locateCard`), and `grade()` against a filed draft |
 | `run.js --prod` | The full report. Since HARD-52, `finish()` calls the reader's own `rectify` (1500 px frame); set `CANON_W=<px>` to override the width for a sweep |
 | `canon.js`, `season.js` | Frame-width sweep; acceptance by season |
-| `verify.js --prod` | Checks that `cd_copy.js` matches the real `analyseImage` on 25 cards (cache only, refuses a live call) |
+| `after53.js --prod` | HARD-53's before-and-after: `v0` against today's reader, right/wrong/blank scores, cards lost, the refusals, any-one-anchor-removed, determinism, inlier spread |
+| `verify.js --prod` | Checks that the harness's `after` (cached words → today's `locateCard`) matches the real `analyseImage` on 25 stored photos (cache only, refuses a live call) |
 | `dig*.js` | One-off investigations from the review |
-| `cd_copy.js` | **A copy of `controllers/cornerDetection.js`** with absolute requires and extra exports (`autoRotate`, `runOCR`, …). Regenerate it after changing the real file (below) |
+| `cd_before.js` | **A frozen copy of `controllers/cornerDetection.js` from before HARD-53** (seven anchors, HARD-52's 1500 px frame), with extra exports. `v0` runs on it, and `fetch.js` uses its `autoRotate` + `runOCR`, which HARD-53 left unchanged. Do not regenerate it |
 
 `--prod` is there because `tools/lib/loadEnv` needs it: the scripts read production drafts
 and the bucket. Nothing writes, and the database is only touched by `fetch.js` (one SELECT).
@@ -36,20 +37,13 @@ and the bucket. Nothing writes, and the database is only touched by `fetch.js` (
 **The whole `generated/` directory holds player names and handwriting. Delete it when
 HARD-52–54 are done.** Neil has asked for it to be kept until then.
 
-## Regenerating `cd_copy.js`
+## Before and after
 
-From this directory (packages resolve from the repo's `node_modules`, so only the relative
-`log` require needs rewriting):
-
-```bash
-sed -e "s#require('../utils/log')#require('../../utils/log')#" \
-    ../../controllers/cornerDetection.js > cd_copy.js
-echo "Object.assign(module.exports, { autoRotate, runOCR, solveHomography, applyH, transformBlocks, quadCorners, destDimensions, inSearchArea, matchIn, CARD_MESSAGES });" >> cd_copy.js
-```
-
-Once HARD-53 lands, `findAnchors`/`inSearchArea`/`matchIn` go away. The harness's `v0` is
-then "the old production", which is what you want for before-and-after. Keep a copy of
-today's `cd_copy.js` for that, and point `eval.js` at the new module for "after".
+`v0` is the reader before HARD-53, frozen in `cd_before.js`; `after` is
+`controllers/cornerDetection.js` as it is now, required directly, so there is no copy to
+keep in step. A later change to the reader is measured by `after53.js` (or a copy of it)
+against `v0`, or against a fresh frozen copy if the change is to be compared with today.
+If `autoRotate` or `runOCR` change, the Vision cache no longer applies: see above.
 
 ## How a card is graded (`grade()` in `eval.js`)
 

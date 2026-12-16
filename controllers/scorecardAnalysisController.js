@@ -773,9 +773,9 @@ exports.analyse_scorecard = async function(req, res) {
     // image that had, by definition, succeeded — which cannot answer what was different
     // about the two that did not.
     //
-    // The message already distinguishes "we refused it" from "it was not there"; this is
-    // what makes that message checkable, because `outside[yMax=0.45]` is only believable
-    // if somebody can look at the photo it describes.
+    // The refusal's detail says how close the card came (`Template fit: 14/58 inliers`,
+    // and which printed words fitted); this is what makes that checkable, because a count
+    // is only believable if somebody can look at the photo it describes.
     //
     // Its own prefix, carrying a 14-day S3 lifecycle expiry. A scorecard photo is the
     // league's record of a result and is kept; this is diagnostic scrap with twelve

@@ -47,9 +47,13 @@ const KNOWN_ABSENT = {
   'divisionController.js':
     'deleted on purpose in REARCH-04 step 0 (26 Oct 2026): it held only three ' +
     'NOT IMPLEMENTED scaffold stubs. HARD-05, which is done, names it as a file it owned.',
-  // Not yet written: HARD-53 creates both. Remove these two entries when it lands.
-  'scorecard-template.js': 'to be created by HARD-53 (open, written 16 Dec 2026).',
-  'scorecardTemplate.json': 'to be created by HARD-53 (open, written 16 Dec 2026).',
+  'cd_copy.js':
+    'the bench harness kept a copy of cornerDetection.js under this name until HARD-53, ' +
+    'which froze the pre-HARD-53 reader as cd_before.js and requires the real module for ' +
+    '"after". HARD-52 and HARD-53 name the old file in their verify steps.',
+  'corner-anchor-diagnostics.test.js':
+    'renamed scorecard-template-fit.test.js by HARD-53 (16 Dec 2026), when the seven ' +
+    'corner anchors it tested were replaced by the template fit. HARD-53 names the old file.',
 };
 
 function docFiles() {
