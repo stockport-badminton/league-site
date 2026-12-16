@@ -85,6 +85,12 @@ clubs sharing the single `/info/clubs` URL — one page cannot rank for 18 local
 intents. What makes them work is the town in the `<title>` plus machine-readable
 address and coordinates, so keep those.
 
+**Nine clubs also have a page on the Tameside site** (`tameside-badminton.co.uk/clubs/<slug>`,
+built 16 Dec 2026, same slugs). Two near-identical pages for one club means Google shows one,
+so Tameside's is about the club in its league (fixtures and results) and each site links to
+the other's page, visibly and in `sameAs`. The list is `utils/siblingLeague.js`, mirrored in
+Tameside's repo; a club joining or leaving the other league means editing both.
+
 **The social columns hold bare handles, not URLs** — `ghapbadminton`, `ManorBadminton`,
 and one Facebook page id, `61576463475674`. Build links with `socialLinksFor()` /
 `socialUrl()` from `utils/socialLinks.js` (exposed to views as `app.locals.socialLinksFor`),

@@ -112,6 +112,10 @@
     <% } %>
     <a class="btn btn-outline-primary" href="/contact-us?club=<%= club.id %>">Contact this club via the league</a>
   </p>
+  <%# A club in both leagues: its page on the Tameside site (utils/siblingLeague.js). %>
+  <% if (sibling) { %>
+    <p><%= club.name %> also plays in the <a href="<%= sibling.url %>"><%= sibling.name %></a>.</p>
+  <% } %>
 
   <%# Through the shared helper. This used to filter on /^https?:\/\// inline, which is
       correct and was also completely vacuous: every club stores a bare handle

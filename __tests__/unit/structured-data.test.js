@@ -298,7 +298,9 @@ describe('sportsClub', () => {
 
   it('drops a sameAs value that is neither a url nor a handle', () => {
     const c = SD.sportsClub({ ...club, clubWebsite: '', facebook: 'not a url', instagram: null });
-    expect(c.sameAs).toBeUndefined();
+    // Alderley Park also plays in the Tameside league, so its page there is all that is left.
+    expect(c.sameAs).toEqual(['https://tameside-badminton.co.uk/clubs/alderley-park']);
+    expect(SD.sportsClub({ ...club, name: 'Foo', clubWebsite: '', facebook: 'not a url' }).sameAs).toBeUndefined();
   });
 
   // sameAs is how a search engine ties this page to the club's own Facebook and
@@ -311,6 +313,7 @@ describe('sportsClub', () => {
       'https://alderleyparkbc.wixsite.com/alderleyparkbc',
       'https://www.facebook.com/61576463475674',
       'https://www.instagram.com/ghapbadminton',
+      'https://tameside-badminton.co.uk/clubs/alderley-park',
     ]);
   });
 });

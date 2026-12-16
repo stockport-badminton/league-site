@@ -6,6 +6,7 @@ var Roster = require('../models/roster');
 const { canonicalFor, clubPath, clubSlug } = require('../utils/canonical');
 const SD = require('../utils/structuredData');
 const { clubNightText } = require('../utils/clubNight');
+const { siblingClubPage } = require('../utils/siblingLeague');
 
 
 // Display list of all Clubs
@@ -157,6 +158,7 @@ exports.club_public_page = async function(req, res, next) {
       teams,
       displayName,
       town,
+      sibling: siblingClubPage(slug),
       jsonLd: [
         SD.jsonLd(SD.sportsClub(club)),
         SD.jsonLd(SD.breadcrumbs([

@@ -17,7 +17,8 @@
 //     JSON.stringify makes that structurally impossible.
 //
 // Everything here returns a plain object; `jsonLd()` serialises it for a <script>.
-const { absoluteUrl, eventPath, clubPath, localYmd } = require('./canonical');
+const { absoluteUrl, eventPath, clubPath, clubSlug, localYmd } = require('./canonical');
+const { siblingClubPage } = require('./siblingLeague');
 const { socialLinksFor } = require('./socialLinks');
 const { clubNightText } = require('./clubNight');
 
@@ -282,6 +283,8 @@ function sportsClub(c) {
   const website = String(c.clubWebsite == null ? '' : c.clubWebsite).trim();
   const sameAs = [/^https?:\/\//i.test(website) ? website : null]
     .concat(socialLinksFor(c).map(link => link.url))
+    // The club's page in the Tameside league identifies the same club (utils/siblingLeague.js).
+    .concat((siblingClubPage(clubSlug(c.name)) || {}).url || [])
     .filter(Boolean);
   if (sameAs.length) out.sameAs = sameAs;
 

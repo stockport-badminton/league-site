@@ -193,3 +193,21 @@ describe('GET /info/clubs — the hub', () => {
     expect(ld[0].url).not.toContain('#club-');
   });
 });
+
+// Nine clubs play in both leagues, and each site links to the club's page on the other
+// (utils/siblingLeague.js), so a visitor finds both whichever one Google shows.
+describe('cross-link to the Tameside league', () => {
+  test('a club in both leagues links to its Tameside page, in the page and in sameAs', async () => {
+    const res = await request(app).get('/clubs/ghap');
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('href="https://tameside-badminton.co.uk/clubs/ghap"');
+    const club = ldFrom(res.text).find(b => b['@type'] === 'SportsClub');
+    expect(club.sameAs).toContain('https://tameside-badminton.co.uk/clubs/ghap');
+  });
+
+  test('a club only in this league does not', async () => {
+    const res = await request(app).get('/clubs/parrs-wood');
+    expect(res.status).toBe(200);
+    expect(res.text).not.toContain('tameside-badminton.co.uk');
+  });
+});
