@@ -219,12 +219,14 @@ function quadCorners(sides) {
   return sides.map((s, i) => lineIntersection(s.p1, s.p2, sides[(i + 1) % 4].p1, sides[(i + 1) % 4].p2));
 }
 
+// The card's size in the photo, from its longer edges. Unrounded: rectify uses only the
+// ratio, so the same card photographed at two sizes gets the same frame.
 function destDimensions(corners) {
   const [tl, tr, br, bl] = corners;
-  const dist = (a, b) => Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   return {
-    width:  Math.round(Math.max(dist(tl, tr), dist(bl, br))),
-    height: Math.round(Math.max(dist(tl, bl), dist(tr, br))),
+    width:  Math.max(dist(tl, tr), dist(bl, br)),
+    height: Math.max(dist(tl, bl), dist(tr, br)),
   };
 }
 
@@ -474,8 +476,25 @@ async function analyseImage(imageBuffer) {
     { p1: a.PLEASE.bounds[3],    p2: a.RULE18.bounds[2] },
   ];
 
-  const corners = quadCorners(sides);
-  const { width, height } = destDimensions(corners);
+  return rectify(textBlocks, quadCorners(sides));
+}
+
+// The corrected frame is always CORRECTED_WIDTH pixels wide, whatever the photo (HARD-52).
+//
+// It used to be however many pixels the card happened to occupy in the photo: 400 to
+// 5,649 px wide over the filed cards (median 1,993). The extractor's tolerances are pixel
+// counts (rows merge within 25 px, header words within 40, +50 margins), so on a 480 px
+// WhatsApp image the 18 score rows fell ~18 px apart, merged in pairs, and 9 pairs came
+// back with every row after the first wrong. 1500 was the best of a sweep from 1000 to
+// 3000 over the filed cards: scores right 11,215 -> 11,846, teams 709 -> 739
+// (docs/scorecard-anchor-review-2026-12.md). The aspect ratio is the card's own.
+const CORRECTED_WIDTH = 1500;
+
+// Card corners in the photo (TL, TR, BR, BL) -> the text blocks in the corrected frame.
+function rectify(textBlocks, corners) {
+  const native = destDimensions(corners);
+  const width  = CORRECTED_WIDTH;
+  const height = Math.round(native.height * CORRECTED_WIDTH / native.width);
 
   const h = solveHomography(corners, [
     { x: 0,     y: 0      },
@@ -491,10 +510,11 @@ async function analyseImage(imageBuffer) {
   };
 }
 
-// findAnchors, CORNER_ANCHORS and describeMissing are exported for the tests: the
+// rectify, findAnchors, CORNER_ANCHORS and describeMissing are exported for the tests: the
 // diagnostic logic is worth testing without a Vision call and a real photograph.
 module.exports = {
-  analyseImage, findAnchors, describeMissing, recogniseCard, CORNER_ANCHORS, REQUIRED_ANCHORS,
+  analyseImage, rectify, CORRECTED_WIDTH,
+  findAnchors, describeMissing, recogniseCard, CORNER_ANCHORS, REQUIRED_ANCHORS,
   detectText, VISION_RETRY_DELAYS_MS,
 };
 Object.assign(module.exports, { autoRotate, runOCR, solveHomography, applyH, transformBlocks, quadCorners, destDimensions, inSearchArea, matchIn, CARD_MESSAGES });

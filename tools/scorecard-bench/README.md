@@ -11,7 +11,7 @@ packages can be measured with the same harness that produced their numbers.
 |---|---|
 | `fetch.js --prod [--limit N]` | Filed drafts with a photo since 2024-08-01, plus the two refused photos of 13 Dec → S3 → the reader's `autoRotate` + `runOCR`. **The only script that calls Vision**, and only for an image not already cached. Writes `generated/truth.json` and `generated/blocks/<draftId>.json` |
 | `eval.js` | Library: production anchors (`v0`), fuzzy anchors (`v1`), template learner, RANSAC fit, and `grade()` against a filed draft |
-| `run.js --prod` | The full report. Set `CANON_W=1500` to fix the corrected frame width (HARD-52) |
+| `run.js --prod` | The full report. Since HARD-52, `finish()` calls the reader's own `rectify` (1500 px frame); set `CANON_W=<px>` to override the width for a sweep |
 | `canon.js`, `season.js` | Frame-width sweep; acceptance by season |
 | `verify.js --prod` | Checks that `cd_copy.js` matches the real `analyseImage` on 25 cards (cache only, refuses a live call) |
 | `dig*.js` | One-off investigations from the review |

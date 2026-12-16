@@ -61,6 +61,10 @@ function finish(blocks, corners) {
   if (corners.some(c => !c || !isFinite(c.x) || !isFinite(c.y))) return null;
   let { width, height } = cd.destDimensions(corners);
   if (!(width > 50 && height > 50)) return null;
+  // Since HARD-52 the reader has its own rectify (fixed 1500 px frame): use it, so the
+  // harness measures the real code. CANON_W still overrides it, for width sweeps.
+  if (cd.rectify && !CANON.w) return cd.rectify(blocks, corners);
+  width = Math.round(width); height = Math.round(height);
   if (CANON.w) { height = Math.round(height * CANON.w / width); width = CANON.w; }
   const h = cd.solveHomography(corners, [{ x: 0, y: 0 }, { x: width, y: 0 }, { x: width, y: height }, { x: 0, y: height }]);
   return { textBlocks: cd.transformBlocks(blocks, h), imageWidth: width, imageHeight: height };
