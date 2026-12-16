@@ -65,3 +65,4 @@ blob-report/
 # REARCH-02 step 4 snapshot results: 37 MB, regenerated from the committed *.args.json
 docs/hardening/2728-rearch/rearch-02-snapshots/*.before.json
 docs/hardening/2728-rearch/rearch-02-snapshots/*.after.json
+tools/scorecard-bench/generated/
