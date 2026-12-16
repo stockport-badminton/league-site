@@ -114,7 +114,9 @@ summed over all accepted filed cards.
   rectangle step continues from there.
 - **Cost: 8 ms a card.** No new dependencies and no extra Vision call.
 - **Where both accept, they agree.** The worst corner differs from production by a median
-  0.9% of card width (p90 2.3%). On those 445 cards there are 33 more correct scores,
+  0.9% of card width (p90 2.3%). On the 445 of them
+  that have a filed draft to grade against (the two refused photos of 13 Dec have none)
+  there are 33 more correct scores,
   1 more player and 11 fewer wrong scores.
 - **No single word matters any more.** Remove any one production anchor word from the
   template and all 447 cards production accepts are still accepted, every time.

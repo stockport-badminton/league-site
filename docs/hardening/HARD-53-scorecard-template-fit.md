@@ -49,6 +49,14 @@ and reject outliers.
    1ST/2ND/3RD, TOTALS, the signature line and the "Please register additional players
    below…" sentence. Drop the four `p > 1` rows at `v > 1` (HOME/AWAY TEAM, which repeat
    below the card) if they turn out to cause trouble; they did not in measurement.
+
+   **Rebuilding it.** The learner's input, `generated/blocks`, is to be deleted once
+   HARD-52–54 are done, so a later rebuild means re-running `fetch.js` (about 1,200 Vision
+   calls, $1–2). Only a change to the printed card would call for one, and then the old
+   cache is no use anyway. Note also that the learner takes "cards production accepts" as
+   its input, which for a new print would be none: a rebuild for a new print has to start
+   from cards accepted by a hand-picked subset of words, or from a small hand-labelled set.
+   Say this in the script's header.
 2. **The fit** (`ransac` in `eval.js` is the measured reference):
    - Pair every word on the card with every template entry carrying the **same normalised
      word** (`toUpperCase`, letters and digits only). Exact match: fuzzy adds nothing.
@@ -70,6 +78,15 @@ and reject outliers.
    corpus) and read, which Neil deliberately does not support. `recogniseCard` named all 130
    foreign cards in the corpus. The spreadsheet fits only 6–9 words, under the threshold,
    but name it first anyway.
+
+   **Running it first is new exposure, now checked.** Until now it was consulted only after
+   a refusal, so a genuine card was never at risk; the harness, too, only calls it on cards
+   production refuses (`eval.js` `v0`). Re-checked 16 Dec over all 661 cached cards: it fires
+   on exactly the 130 foreign cards, never on a card that reads `STOCKPORT`, and production
+   has no player called Monkhouse. The risk left is a future player or team name (the
+   comment above `CARD_MESSAGES` names it). So **name a card Monkhouse or Tameside only if
+   `STOCKPORT` is not among its words**, and update that comment, which says the check runs
+   only once the anchors are missing.
 5. **Refusal detail.** `err.detail` becomes something like
    `Template fit: 14/58 inliers (need 20); words: STOCKPORT, LEAGUE, …`. The captain-facing
    message and the 422 status do not change. Update the paragraph in
@@ -111,6 +128,10 @@ Synthetic cards built from the template positions, never real blocks:
 - **Fewer than 20 template words** → 422 with the inlier count in `detail`.
 - **Monkhouse words plus the grid** → the Monkhouse message, before any fit.
 - The same input twice gives identical corners (determinism).
+- **The old fixes keep their guards.** Deleting `findAnchors` deletes the tests for
+  "Rufe 18" (914120c) and "Rule 13" (1d95af2). Carry each over as a synthetic card with
+  that misread (and one with `Eignature`) that the template fit still accepts.
+- **A Stockport card with a player called Monkhouse** is read, not refused.
 
 ## Verify
 

@@ -47,6 +47,9 @@ const KNOWN_ABSENT = {
   'divisionController.js':
     'deleted on purpose in REARCH-04 step 0 (26 Oct 2026): it held only three ' +
     'NOT IMPLEMENTED scaffold stubs. HARD-05, which is done, names it as a file it owned.',
+  // Not yet written: HARD-53 creates both. Remove these two entries when it lands.
+  'scorecard-template.js': 'to be created by HARD-53 (open, written 16 Dec 2026).',
+  'scorecardTemplate.json': 'to be created by HARD-53 (open, written 16 Dec 2026).',
 };
 
 function docFiles() {
