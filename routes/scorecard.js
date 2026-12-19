@@ -86,8 +86,8 @@ router.post('/scorecard-beta', access.publish, publicFormLimiter, scorecard_cont
 // risk losing a captain's result to a session expiring mid-form, so it is a decision for
 // the owner rather than an omission. See the brief.
 router.post('/email-scorecard', access.public, publicFormLimiter, scorecard_controller.validateScorecard, scorecard_controller.fixture_populate_scorecard_errors);
-router.post('/add-scorecard-photo/:id', access.token('draft link'), publicFormLimiter, scorecard_controller.add_scorecard_photo);
-router.get('/populated-scorecard-beta/:id', access.token('draft link'), (req, res, next) => {
+router.post('/add-scorecard-photo/:id(\\d+)', access.token('draft link'), publicFormLimiter, scorecard_controller.add_scorecard_photo);
+router.get('/populated-scorecard-beta/:id(\\d+)', access.token('draft link'), (req, res, next) => {
   scorecard_controller.fixture_populate_scorecard_fromId(req, res, next);
 });
 
@@ -120,7 +120,7 @@ router.get('/populated-scorecard-beta/:id', access.token('draft link'), (req, re
 // Modelled on the venues-map proxy in app.js, which does the same thing for a public
 // object. `Cache-Control: private` because the token in the query string is the
 // authorization, so a shared cache must not hold the answer.
-router.get('/scorecard-photo/:id', access.token('draft link'), mediaLimiter, async (req, res, next) => {
+router.get('/scorecard-photo/:id(\\d+)', access.token('draft link'), mediaLimiter, async (req, res, next) => {
   try {
     const rows = await Fixture.getScorecardById(req.params.id);
     if (!rows || !rows.length) return res.status(404).end();
@@ -137,7 +137,7 @@ router.get('/scorecard-photo/:id', access.token('draft link'), mediaLimiter, asy
 // The results secretary replacing a filed draft's photo — the panel on the confirmation
 // page. Captains attach through POST /add-scorecard-photo/:id, which only fills an empty
 // one. See replace_scorecard_photo.
-router.post('/scorecard-photo/:id/replace', access.superadmin, publicFormLimiter, scorecard_controller.replace_scorecard_photo);
+router.post('/scorecard-photo/:id(\\d+)/replace', access.superadmin, publicFormLimiter, scorecard_controller.replace_scorecard_photo);
 
 router.post('/api/analyse-scorecard', access.member,
   scorecard_analysis_controller.uploadMiddleware,

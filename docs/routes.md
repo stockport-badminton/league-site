@@ -55,10 +55,10 @@ that is its first middleware. See `middleware/access.js` for what each level mea
 | 45 | GET | `/sign-s3` | public |
 | 46 | POST | `/scorecard-beta` | publish |
 | 47 | POST | `/email-scorecard` | public |
-| 48 | POST | `/add-scorecard-photo/:id` | token:draft link |
-| 49 | GET | `/populated-scorecard-beta/:id` | token:draft link |
-| 50 | GET | `/scorecard-photo/:id` | token:draft link |
-| 51 | POST | `/scorecard-photo/:id/replace` | superadmin |
+| 48 | POST | `/add-scorecard-photo/:id(\d+)` | token:draft link |
+| 49 | GET | `/populated-scorecard-beta/:id(\d+)` | token:draft link |
+| 50 | GET | `/scorecard-photo/:id(\d+)` | token:draft link |
+| 51 | POST | `/scorecard-photo/:id(\d+)/replace` | superadmin |
 | 52 | POST | `/api/analyse-scorecard` | member |
 | 53 | POST | `/api/convert-scorecard-document` | member |
 | 54 | GET | `/scorecard-beta` | member |

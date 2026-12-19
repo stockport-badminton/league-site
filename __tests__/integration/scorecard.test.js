@@ -1438,6 +1438,27 @@ describe('GET /populated-scorecard-beta/:id with tokens', () => {
     expect(res.status).toBe(404);
   });
 
+  // Sentry NODE-1E, 18 Dec 2026: a scraper requested the literal
+  // `/populated-scorecard-beta/${req.params.id}`, lifted from old code in the public repo.
+  // The string reached Postgres as an integer and came back as a 500 and a Sentry issue.
+  // A draft id is digits; anything else is a page that does not exist, and the database
+  // is never asked.
+  describe.each([
+    ['get', '/populated-scorecard-beta/%24%7Breq.params.id%7D'],
+    ['get', '/scorecard-photo/abc'],
+    ['post', '/add-scorecard-photo/abc'],
+    ['post', '/scorecard-photo/abc/replace'],
+  ])('%s %s with a non-numeric id', (method, path) => {
+    it('404s without querying the database', async () => {
+      Fixture.getScorecardById.mockClear();
+
+      const res = await request(app)[method](path);
+
+      expect(res.status).toBe(404);
+      expect(Fixture.getScorecardById).not.toHaveBeenCalled();
+    });
+  });
+
   it('keeps the token out of the page canonical', async () => {
     Fixture.getScorecardById.mockResolvedValue(draft({ confirmToken: 'the-real-token' }));
 
