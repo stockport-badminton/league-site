@@ -51,10 +51,10 @@
   <% } %>
   <% if (data.mcrblStatus === 'failed') { %>
     <p class="small text-muted">Manchester's fixtures (mcrbl.org.uk) could not be read just now, so Manchester clubs
-      and teams are missing from "Also watch". Reload to try again.</p>
+      and teams cannot be watched. Reload to try again.</p>
   <% } else if (data.mcrblStatus === 'other-season') { %>
     <p class="small text-muted">mcrbl.org.uk is showing a different season's fixtures, so Manchester clubs and teams
-      are missing from "Also watch".</p>
+      cannot be watched.</p>
   <% } %>
 
   <ul class="nav nav-tabs mb-3" role="tablist">
@@ -73,6 +73,10 @@
           <label for="mWatch" class="small mb-1">Also watch <span class="text-muted">(optional)</span></label>
           <select class="form-control form-control-sm" id="mWatch"></select>
         </div>
+        <div class="form-group col-md-4" id="mWatchMGroup">
+          <label for="mWatchM" class="small mb-1">Also watch in Manchester <span class="text-muted">(optional)</span></label>
+          <select class="form-control form-control-sm" id="mWatchM"></select>
+        </div>
         <div class="form-group col-md-12">
           <label for="mFix" class="small mb-1">Home match to move (still to be played)</label>
           <select class="form-control form-control-sm" id="mFix"></select>
@@ -90,6 +94,10 @@
         <div class="form-group col-md-4">
           <label for="cWatch" class="small mb-1">Also watch <span class="text-muted">(optional)</span></label>
           <select class="form-control form-control-sm" id="cWatch"></select>
+        </div>
+        <div class="form-group col-md-4" id="cWatchMGroup">
+          <label for="cWatchM" class="small mb-1">Also watch in Manchester <span class="text-muted">(optional)</span></label>
+          <select class="form-control form-control-sm" id="cWatchM"></select>
         </div>
       </div>
       <p class="small text-muted">

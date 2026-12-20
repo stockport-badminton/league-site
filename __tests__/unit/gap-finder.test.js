@@ -194,6 +194,20 @@ describe('Manchester, watch only', () => {
       .toEqual(row(core.candidates(ix(build()), 'S-101', '2026-11-01', '2026-12-10', null), '2026-11-24'));
   });
 
+  it('watches ours and Manchester\'s at once, a warning for each', () => {
+    const i = ix(withM());
+    const both = [core.watchSet(i, 'club:aerospace'), core.watchSet(i, 'club:m:shell')];
+    const c = core.candidates(i, 'S-101', '2026-11-01', '2026-12-10', both);
+    expect(row(c, '2026-11-25').warnings).toEqual(expect.arrayContaining([
+      { t: 'Aerospace ×1', s: 'watched teams out: Aerospace T1' },
+      { t: 'Shell ×1', s: 'watched teams out: Shell O' },
+    ]));
+    expect(row(c, '2026-11-24').warnings.filter(w => /^watched/.test(w.s))).toEqual([{ t: 'Shell ×1', s: 'watched teams out: Shell 1' }]);
+    // A single set, or none chosen, still works as before.
+    expect(core.candidates(i, 'S-101', '2026-11-01', '2026-12-10', [null, null]).rows)
+      .toEqual(core.candidates(i, 'S-101', '2026-11-01', '2026-12-10', null).rows);
+  });
+
   describe('readManchester', () => {
     const PAGE = season => `<h2>Fixtures ${season}</h2><table id="listfixtures"><tbody>`
       + '<tr><td>24/11/2026</td><td>Tue</td><td>Div1</td><td>Shell 1 v Yeti 1</td><td></td></tr></tbody></table>';

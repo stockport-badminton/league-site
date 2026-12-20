@@ -120,12 +120,15 @@
 
   // Every date from `from` to `to` (inclusive) assessed for moving fixture `uid`. Rows are
   // unsorted and include the hard-blocked ones (status 'busy'); rank() orders them.
-  // `watch` (from watchSet) adds a warning when any of its teams plays that night.
+  // `watch` (from watchSet, or an array of them) adds a warning when any of its teams plays
+  // that night, one warning per watch.
   function candidates(ix, uid, from, to, watch) {
     var f = ix.fxByUid[uid];
     var home = ix.teamByKey[f.homeKey], away = ix.teamByKey[f.awayKey];
     var night = home.homeNight || f.dow;
     var exclude = [f.homeKey, f.awayKey];
+    // One watch set or several (ours and Manchester's): each warns on its own.
+    var watches = (Array.isArray(watch) ? watch : [watch]).filter(Boolean);
     var rows = [];
     for (var iso = from; iso <= to; iso = isoAdd(iso, 1)) {
       // Its own date is not a move; a postponed match's old date is open again, though.
@@ -143,7 +146,7 @@
         var ac = teamsOut(ix, away.clubKey, iso, exclude);
         if (ac.length) warnings.push({ t: away.club + ' ×' + ac.length, s: 'other club teams out: ' + names(ix, ac) });
       }
-      if (watch) {
+      watches.forEach(function (watch) {
         // Teams the club warnings above already name are not counted twice.
         var w = watch.teamKeys.filter(function (tk) {
           var t = ix.teamByKey[tk];
@@ -151,7 +154,7 @@
             && ix.committed[tk] && ix.committed[tk][iso];
         });
         if (w.length) warnings.push({ t: watch.label + ' ×' + w.length, s: 'watched teams out: ' + names(ix, w) });
-      }
+      });
       var adj = teamsOut(ix, home.clubKey, isoAdd(iso, -1), []).length + teamsOut(ix, home.clubKey, isoAdd(iso, 1), []).length;
       if (adj) warnings.push({ t: 'adjacent night', s: home.club + ' plays the night before or after' });
       var busy = homeBusy.length || awayBusy.length;
