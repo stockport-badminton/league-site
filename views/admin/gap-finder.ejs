@@ -9,6 +9,7 @@
   .gf .pill.stockport { background: var(--s-bg); color: var(--s); } .gf .pill.tameside { background: var(--t-bg); color: var(--t); }
   .gf .pill.free { background: var(--free-bg); color: var(--free); } .gf .pill.warn { background: var(--warn-bg); color: var(--warn); }
   .gf .pill.busy { background: var(--busy-bg); color: var(--busy); }
+  .gf .pill.mcrbl { background: #eceff1; color: #455a64; }
   .gf .slot { display: grid; grid-template-columns: 8.5rem 6rem 1fr; gap: .6rem; align-items: center; padding: .45rem .7rem;
               border: 1px solid var(--line); border-radius: .4rem; margin-bottom: .35rem; background: #fff; }
   .gf .slot.free { border-left: 4px solid var(--free); } .gf .slot.warn { border-left: 4px solid var(--warn); }
@@ -40,12 +41,20 @@
     Season <%= data.season.slice(0, 4) + '/' + data.season.slice(6) %>, read live from
     <% if (data.tamesideStatus === 'ok') { %><strong>both leagues</strong>.<% } else { %><strong>Stockport only</strong>.<% } %>
     A club's nights are every fixture any of its teams plays, home or away, in either league.
+    <% if (data.mcrblStatus === 'ok') { %>Manchester clubs and teams can be watched too (from mcrbl.org.uk's fixtures page).<% } %>
   </p>
   <% if (data.tamesideStatus === 'failed') { %>
     <div class="alert alert-warning">Tameside's database could not be read just now, so Tameside fixtures are missing and
       clubs that play there will look freer than they are. Reload to try again.</div>
   <% } else if (data.tamesideStatus === 'unset') { %>
     <div class="alert alert-warning">TAMESIDE_DATABASE_URL is not set here, so only Stockport fixtures are shown.</div>
+  <% } %>
+  <% if (data.mcrblStatus === 'failed') { %>
+    <p class="small text-muted">Manchester's fixtures (mcrbl.org.uk) could not be read just now, so Manchester clubs
+      and teams are missing from "Also watch". Reload to try again.</p>
+  <% } else if (data.mcrblStatus === 'other-season') { %>
+    <p class="small text-muted">mcrbl.org.uk is showing a different season's fixtures, so Manchester clubs and teams
+      are missing from "Also watch".</p>
   <% } %>
 
   <ul class="nav nav-tabs mb-3" role="tablist">

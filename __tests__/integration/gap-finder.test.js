@@ -56,3 +56,14 @@ it('says when Tameside could not be read', async () => {
   expect(res.text).toContain('<strong>Stockport only</strong>');
   expect(res.text).toContain("Tameside's database could not be read just now");
 });
+
+it('offers Manchester clubs to watch, and says when they could not be read', async () => {
+  GapFinder.load.mockResolvedValue({ ...DATA, mcrblStatus: 'ok', watchClubs: [{ key: 'm:yeti', name: 'Yeti', leagues: ['mcrbl'], teamKeys: [] }] });
+  let res = await request(app).get('/admin/gap-finder');
+  expect(res.text).toContain('Manchester clubs and teams can be watched too');
+  expect(embedded(res.text, 'gf-data').watchClubs[0].key).toBe('m:yeti');
+  GapFinder.load.mockResolvedValue({ ...DATA, mcrblStatus: 'failed' });
+  res = await request(app).get('/admin/gap-finder');
+  expect(res.text).toContain("Manchester's fixtures (mcrbl.org.uk) could not be read just now");
+  expect(res.text).not.toContain('Manchester clubs and teams can be watched too');
+});

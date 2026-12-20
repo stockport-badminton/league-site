@@ -68,7 +68,7 @@
       breaks: breaksFor(Number(String(data.window.start).slice(0, 4))),
     };
     data.teams.forEach(function (t) { ix.teamByKey[t.key] = t; });
-    data.clubs.forEach(function (c) { ix.clubByKey[c.key] = c; });
+    data.clubs.concat(data.watchClubs || []).forEach(function (c) { ix.clubByKey[c.key] = c; });
     data.fixtures.forEach(function (f) {
       ix.fxByUid[f.uid] = f;
       if (!holdsNight(f.status)) return;

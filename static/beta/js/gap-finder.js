@@ -137,13 +137,21 @@
   el('mClub').innerHTML = clubOptions;
   el('cClub').innerHTML = clubOptions;
   // Also watch: any club, or a single team, sharing players with the club in hand.
+  // Manchester's clubs and teams can be watched but not planned for, so they get their
+  // own group: "GHAP [Manchester]" is not our GHAP.
   var byName = function (a, b) { return a.name.localeCompare(b.name); };
+  var clubOpt = function (c, suffix) { return '<option value="club:' + esc(c.key) + '">' + esc(c.name) + suffix + '</option>'; };
+  var teamOpt = function (t) { return '<option value="team:' + esc(t.key) + '">' + esc(t.name) + ' [' + esc(t.leagueLabel) + ']</option>'; };
+  var isManchester = function (t) { return t.league === 'mcrbl'; };
+  var watchClubs = D.watchClubs || [];
   var watchOptions = '<option value="">— none —</option><optgroup label="Clubs">'
-    + D.clubs.map(function (c) { return '<option value="club:' + esc(c.key) + '">' + esc(c.name) + '</option>'; }).join('')
+    + D.clubs.map(function (c) { return clubOpt(c, ''); }).join('')
     + '</optgroup><optgroup label="Teams">'
-    + D.teams.slice().sort(byName).map(function (t) {
-      return '<option value="team:' + esc(t.key) + '">' + esc(t.name) + ' [' + esc(t.leagueLabel) + ']</option>';
-    }).join('') + '</optgroup>';
+    + D.teams.filter(function (t) { return !isManchester(t); }).sort(byName).map(teamOpt).join('') + '</optgroup>'
+    + (watchClubs.length ? '<optgroup label="Manchester clubs">'
+      + watchClubs.map(function (c) { return clubOpt(c, ' [Manchester]'); }).join('') + '</optgroup>'
+      + '<optgroup label="Manchester teams">' + D.teams.filter(isManchester).sort(byName).map(teamOpt).join('') + '</optgroup>'
+      : '');
   el('mWatch').innerHTML = watchOptions;
   el('cWatch').innerHTML = watchOptions;
 

@@ -1,7 +1,12 @@
 // The gap-finder's rules (static/beta/js/gap-finder-core.js, which the page runs) and the
 // cross-league assembly (utils/gapFinder.js).
 const core = require('../../static/beta/js/gap-finder-core');
-const { assemble, ukToday } = require('../../utils/gapFinder');
+jest.mock('../../utils/externalLeagues', () => ({
+  ...jest.requireActual('../../utils/externalLeagues'),
+  fetchMcrblFixtures: jest.fn(),
+}));
+const externalLeagues = require('../../utils/externalLeagues');
+const { assemble, ukToday, mcrblClub, readManchester, _resetMcrblCache } = require('../../utils/gapFinder');
 
 const WINDOW = { start: '2026-06-20', end: '2027-07-30' };
 const team = (id, name, club) => ({ id, name, club, division: 'Division 1' });
@@ -144,5 +149,73 @@ describe('dates', () => {
 
   it('takes today in UK time, not UTC', () => {
     expect(ukToday(new Date('2026-06-30T23:30:00Z'))).toBe('2026-07-01');
+  });
+});
+
+describe('Manchester, watch only', () => {
+  // A Manchester "Shell" is not our Shell; Shell 1 plays on the 24th, Shell O on the 25th.
+  const mcrbl = { fixtures: [
+    { date: '2026-11-24', home: 'Shell 1', away: 'Yeti 1', played: false },
+    { date: '2026-11-25', home: 'Yeti 1', away: 'Shell O', played: false },
+    { date: '2026-11-04', home: 'Shell 1', away: 'Carrington', played: true },
+  ] };
+  const withM = () => assemble({ ...reads(), mcrbl }, { today: '2026-11-01', window: WINDOW });
+  const ix = d => core.index(d);
+  const row = (c, iso) => c.rows.find(r => r.iso === iso);
+
+  it('names a club by dropping the team suffix', () => {
+    expect(['Manchester Edgeley OA', 'GHAP 1', 'ACE O', 'Lightning Smashers B', 'Carrington', 'Forest Green', 'Heys A']
+      .map(mcrblClub)).toEqual(['Manchester Edgeley', 'GHAP', 'ACE', 'Lightning Smashers', 'Carrington', 'Forest Green', 'Heys']);
+  });
+
+  it('keeps Manchester clubs apart from ours and out of the clubs to plan for', () => {
+    const d = withM();
+    expect(d.clubs.map(c => c.name)).toEqual(['Aerospace', 'Manor', 'Shell']);
+    expect(d.clubs.find(c => c.key === 'shell').teamKeys).toEqual(['S:1', 'S:2', 'T:1']);
+    expect(d.watchClubs).toEqual([
+      { key: 'm:carrington', name: 'Carrington', leagues: ['mcrbl'], teamKeys: ['M:Carrington'] },
+      { key: 'm:shell', name: 'Shell', leagues: ['mcrbl'], teamKeys: ['M:Shell 1', 'M:Shell O'] },
+      { key: 'm:yeti', name: 'Yeti', leagues: ['mcrbl'], teamKeys: ['M:Yeti 1'] },
+    ]);
+    expect(d.teams.find(t => t.key === 'M:Shell O')).toMatchObject({ league: 'mcrbl', leagueLabel: 'Manchester', clubKey: 'm:shell' });
+    expect(d.fixtures.filter(f => f.league === 'mcrbl').map(f => f.status)).toEqual(['outstanding', 'outstanding', 'complete']);
+    // Manchester's dates do not stretch the season's months.
+    expect(d.playWindow).toEqual(build().playWindow);
+  });
+
+  it('warns when a watched Manchester club plays that night, and never blocks', () => {
+    const i = ix(withM());
+    expect(core.watchSet(i, 'club:m:shell')).toEqual({ label: 'Shell', teamKeys: ['M:Shell 1', 'M:Shell O'] });
+    const c = core.candidates(i, 'S-101', '2026-11-01', '2026-12-10', core.watchSet(i, 'club:m:shell'));
+    expect(row(c, '2026-11-24').warnings).toContainEqual({ t: 'Shell ×1', s: 'watched teams out: Shell 1' });
+    expect(row(c, '2026-11-25').warnings).toContainEqual({ t: 'Shell ×1', s: 'watched teams out: Shell O' });
+    // Without a watch, Manchester changes nothing: the 24th is free as before.
+    expect(row(core.candidates(i, 'S-101', '2026-11-01', '2026-12-10', null), '2026-11-24'))
+      .toEqual(row(core.candidates(ix(build()), 'S-101', '2026-11-01', '2026-12-10', null), '2026-11-24'));
+  });
+
+  describe('readManchester', () => {
+    const PAGE = season => `<h2>Fixtures ${season}</h2><table id="listfixtures"><tbody>`
+      + '<tr><td>24/11/2026</td><td>Tue</td><td>Div1</td><td>Shell 1 v Yeti 1</td><td></td></tr></tbody></table>';
+    const NOW = new Date('2026-11-20T12:00:00Z');
+    beforeEach(() => { _resetMcrblCache(); externalLeagues.fetchMcrblFixtures.mockReset(); });
+
+    it('reads this season, and keeps it for an hour', async () => {
+      externalLeagues.fetchMcrblFixtures.mockResolvedValue(PAGE('2026-27'));
+      const r = await readManchester('20262027', NOW);
+      expect(r.mcrblStatus).toBe('ok');
+      expect(r.mcrbl.fixtures).toHaveLength(1);
+      await readManchester('20262027', new Date(NOW.getTime() + 59 * 60e3));
+      expect(externalLeagues.fetchMcrblFixtures).toHaveBeenCalledTimes(1);
+      await readManchester('20262027', new Date(NOW.getTime() + 61 * 60e3));
+      expect(externalLeagues.fetchMcrblFixtures).toHaveBeenCalledTimes(2);
+    });
+
+    it('says so when the site fails, or shows another season', async () => {
+      externalLeagues.fetchMcrblFixtures.mockRejectedValue(new Error('mcrbl.org.uk answered 503'));
+      expect(await readManchester('20262027', NOW)).toEqual({ mcrbl: null, mcrblStatus: 'failed' });
+      externalLeagues.fetchMcrblFixtures.mockResolvedValue(PAGE('2025-26'));
+      expect(await readManchester('20262027', NOW)).toEqual({ mcrbl: null, mcrblStatus: 'other-season' });
+    });
   });
 });

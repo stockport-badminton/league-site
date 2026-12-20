@@ -148,6 +148,36 @@ describe('linker', () => {
   });
 });
 
+describe('parseMcrblFixtures', () => {
+  // The list view of mcrbl.org.uk/fixtures.php, as printed (after a grid view we ignore).
+  const row = (date, dow, div, fixture, result = '') =>
+    `<tr>\n<td>${date}</td>\n<td>${dow}</td>\n<td>${div}</td>\n<td>${fixture}</td><td>${result}</td>\n</tr>`;
+  const fixturesPage = rows => `<h2>Fixtures 2026-27</h2><div id="grid"><table><tr><td>10/11/26</td><td>X</td><td>A v B</td><td></td></tr></table></div>
+    <table id="listfixtures" class="display"><thead><tr><th>Date</th><th></th><th>Div</th><th>Fixture</th><th>Result</th></tr></thead>
+    <tbody>${rows.join('')}</tbody></table><table><tr><td>01/01/2027</td><td>Fri</td><td>Div9</td><td>Not v Fixtures</td></tr></table>`;
+
+  it('reads the season and every dated fixture, played or not', () => {
+    const r = X.parseMcrblFixtures(fixturesPage([
+      row('02/09/2026', 'Wed', 'Div2', 'Nomads 2 v Hyde 1', '<a href="viewscorecard.php?id=2453">15 - 3</a>'),
+      row('28/04/2027', 'Wed', 'DivOB', 'Manchester Edgeley OC v Silver Feather O'),
+      row('TBA', '', 'Div1', 'ACE 1 v Forest Green'),
+      row('05/05/2027', 'Wed', 'Div3', 'Hyde 2 vs Blue Triangle 1'),
+      row('12/05/2027', 'Wed', 'Div3', 'Bits &amp; Bobs v  Yeti 1'),
+    ]));
+    expect(r.season).toBe('2026-27');
+    expect(r.fixtures).toEqual([
+      { date: '2026-09-02', division: 'Div2', home: 'Nomads 2', away: 'Hyde 1', played: true },
+      { date: '2027-04-28', division: 'DivOB', home: 'Manchester Edgeley OC', away: 'Silver Feather O', played: false },
+      { date: '2027-05-12', division: 'Div3', home: 'Bits & Bobs', away: 'Yeti 1', played: false },
+    ]);
+    expect(r).toMatchObject({ tba: 1, skipped: 1 });
+  });
+
+  it('finds nothing in a page without the list', () => {
+    expect(X.parseMcrblFixtures('<html>Maintenance</html>')).toEqual({ season: null, fixtures: [], tba: 0, skipped: 0 });
+  });
+});
+
 describe('mcrblSeason', () => {
   it('names the season a date falls in, turning over in August', () => {
     expect(X.mcrblSeason(new Date('2026-10-30'))).toBe('2026-27');

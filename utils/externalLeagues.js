@@ -4,7 +4,8 @@
 // Tameside's app is a fork of ours with its own Supabase project: its `game` table has the
 // same shape, read here through a read-only transaction on TAMESIDE_DATABASE_URL.
 // Manchester's (mcrbl.org.uk) scorecards are web pages: one season search returns every
-// card of the season in full, so a season is one request.
+// card of the season in full, so a season is one request. Its fixtures page also feeds the
+// gap finder's "Also watch" (utils/gapFinder.js).
 //
 // Both record players by name only. Linking a name to one of our players is the nightly
 // run's job (controllers/teamStrengthController.js), not the import's.
@@ -164,6 +165,42 @@ async function fetchMcrblSeason(season) {
   return res.text()
 }
 
+const MCRBL_FIXTURES_URL = 'https://mcrbl.org.uk/fixtures.php'
+
+/**
+ * Manchester's fixtures page, list view: the season it shows and every dated fixture of it,
+ * played or not, for the gap finder's "Also watch". The page writes a fixture as
+ * "Home v Away"; a row that does not split into exactly two names is counted, not guessed.
+ * "TBA" rows hold no night and are counted too.
+ * @param {string} html
+ * @returns {{ season: string | null, fixtures: { date: string, division: string, home: string, away: string, played: boolean }[], tba: number, skipped: number }}
+ */
+function parseMcrblFixtures(html) {
+  const heading = html.match(/Fixtures\s+(\d{4}-\d{2})/)
+  const at = html.indexOf('id="listfixtures"')
+  const out = { season: heading ? heading[1] : null, fixtures: /** @type {any[]} */ ([]), tba: 0, skipped: 0 }
+  if (at < 0) return out
+  const body = html.slice(at, html.indexOf('</table>', at) + 1 || undefined)
+  for (const m of body.matchAll(/<tr[\s\S]*?<\/tr>/g)) {
+    const c = [...m[0].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(x => x[1])
+    if (c.length < 4) continue
+    const when = text(c[0])
+    if (when === 'TBA') { out.tba++; continue }
+    const teams = clean(text(c[3])).split(' v ')
+    if (!/^\d{2}\/\d{2}\/\d{4}$/.test(when) || teams.length !== 2 || !teams[0] || !teams[1]) { out.skipped++; continue }
+    out.fixtures.push({ date: ddmmyyyy(when), division: clean(text(c[2])), home: teams[0], away: teams[1],
+      played: /viewscorecard\.php/.test(c[4] || '') })
+  }
+  return out
+}
+
+/** Manchester's fixtures page, fetched. */
+async function fetchMcrblFixtures() {
+  const res = await fetch(MCRBL_FIXTURES_URL, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(8000) })
+  if (!res.ok) throw new Error(`mcrbl.org.uk answered ${res.status} for fixtures.php`)
+  return res.text()
+}
+
 /**
  * Tameside's games since a date, as external_game rows. Null when TAMESIDE_DATABASE_URL is
  * not set: the import then skips Tameside rather than failing.
@@ -279,4 +316,4 @@ function linker(ours) {
   }
 }
 
-module.exports = { parseMcrblSeason, parseCard, initials, normName, linker, ourSeason, mcrblSeason, fetchMcrblSeason, tamesideGames, tamesideLinkedAccounts, MCRBL_URL }
+module.exports = { parseMcrblSeason, parseMcrblFixtures, fetchMcrblFixtures, parseCard, initials, normName, linker, ourSeason, mcrblSeason, fetchMcrblSeason, tamesideGames, tamesideLinkedAccounts, MCRBL_URL }
