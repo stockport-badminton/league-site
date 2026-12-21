@@ -6,6 +6,9 @@ preferred · **Blocked by:** nothing
 **Source:** 5 Dec 2026, while finding out why Alice Cooper was missing from the team-strength
 page's Linked players tab (`20f5735`).
 
+> **Closed 21 Dec 2026 without a merge: there was nothing to merge.** See *Outcome* at the
+> foot. The premise below ("ratings lose old evidence") turned out to be false.
+
 ## What it looks like
 
 56 names in `player_at` belong to more than one player id. Nearly all follow one pattern:
@@ -83,3 +86,36 @@ Within the old id's seasons only, old → new:
 - The query above returns only the placeholders and the overlaps Neil decided to keep.
 - A merged player's history page shows every season on one id.
 - The ELO comparison shows only merged players' ratings moving.
+
+## Outcome (21 Dec 2026): closed, no merge
+
+Measured on production before writing anything:
+
+- **The old ids carry no evidence.** None of the 47 clean pairs' old ids (same name, same
+  gender, no shared season, old id ending 2021/22) appears in a single `game` row in any
+  season, nor in `fixture`, `scorecardstore`, `messer_scorecard` or
+  `strength_week_player`. Their only trace is 115 registration rows in `player_season`.
+  These were people registered before COVID who did not play; their rows were cleared and
+  they were given fresh ones on returning. Merging would move registration snapshots and
+  change no rating, no team-strength figure and no page (`/playerStats/:id` is built
+  from games).
+- **The inventory above has a trap.** `game`'s `…Start` / `…End` columns are **ELO
+  ratings, not player ids**. Ratings like 1845 or 1870 are also real player ids, so a
+  script that re-pointed them as listed would have rewritten rating values on 882 games.
+- **The nine others, none a merge:** Jon Paul (250) and Leanne Turner → Richardson (763)
+  are one id each and only matched because of a name change; Elle Angus 840, Ellie Harper
+  839 and Leanne Turner 764 are unplayed duplicate registrations from 2018–22, left as
+  history; id 116 was a "John Paul" in 2018/19 before becoming Ellie Harper (already sorted
+  by HARD-39); the two current Paul Taylors (1958, 2041) both play and are two people; `no
+  player` and `test player` are placeholders.
+- **Two wrong-gender registrations removed, at Neil's call:** 2028 Jane Dixon (Male; 2029
+  Female kept) and 2079 Shantanu Gupta (Female; 2080 Male, Syddal Park B, kept). Both were
+  No Team, with no contact details, no flags and no references anywhere. Removed with
+  their 7 `player_season` rows by the gitignored `scripts/remove-wrong-gender-registrations.js`
+  (dry by default, guards repeated in the `WHERE`, one transaction, re-read after commit).
+  `--check all` was 1 of 19 before and after (the same outstanding fixture). The candidate query
+  now returns 54 names, from 56.
+- The legacy `player20xxyyyy` tables were left alone: nothing reads them since REARCH-02.
+
+**Acceptance, as written, is not met and is not going to be:** the query still returns the
+47 pairs. Meeting it would mean moving 115 registration rows for no visible difference.
