@@ -32,6 +32,10 @@
   gap: 8px 20px;
   margin: 18px 0 14px;
 }
+/* The title block gives way before the actions wrap: otherwise its one-line subtitle's full
+   width decides, and the actions drop below the title on any page wide enough for that line
+   to be long (the editor became full width with Bootstrap 5, HARD-50). */
+.roster-head > :first-child { flex: 1 1 20rem; min-width: 0; }
 .roster-head h1 {
   margin: 0;
   font-size: 1.9rem;

@@ -9,7 +9,7 @@
   <% if (!isEdit && teams && teams.length) { %>
     <div class="form-group">
       <label for="copyFrom">Copy attributes from an existing team (optional)</label>
-      <select class="form-control" id="copyFrom" data-navigate="/admin/teams/create?copyFrom=">
+      <select class="form-select" id="copyFrom" data-navigate="/admin/teams/create?copyFrom=">
         <option value="">— start blank —</option>
         <% teams.forEach(function(t){ %>
           <option value="<%= t.id %>" <%= copyFrom == t.id ? 'selected' : '' %>><%= t.name %></option>
@@ -28,7 +28,7 @@
 
     <div class="form-group">
       <label for="club">Club</label>
-      <select class="form-control" id="club" name="club" required>
+      <select class="form-select" id="club" name="club" required>
         <option value="">— select —</option>
         <% clubs.forEach(function(c){ %>
           <option value="<%= c.id %>" <%= team && team.club == c.id ? 'selected' : '' %>><%= c.name %></option>
@@ -38,7 +38,7 @@
 
     <div class="form-group">
       <label for="division">Division</label>
-      <select class="form-control" id="division" name="division" required>
+      <select class="form-select" id="division" name="division" required>
         <option value="">— select —</option>
         <% divisions.forEach(function(dv){ %>
           <option value="<%= dv.id %>" <%= team && team.division == dv.id ? 'selected' : '' %>><%= dv.name %></option>
@@ -48,7 +48,7 @@
 
     <div class="form-group">
       <label for="venue">Venue</label>
-      <select class="form-control" id="venue" name="venue" required>
+      <select class="form-select" id="venue" name="venue" required>
         <option value="">— select —</option>
         <% venues.forEach(function(v){ %>
           <option value="<%= v.id %>" <%= team && team.venue == v.id ? 'selected' : '' %>><%= v.name %></option>

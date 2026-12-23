@@ -5,7 +5,7 @@
     failed, so nothing typed is lost. Every field but the name is optional and the
     public page shows only what is filled in. %>
 <% var v = function(k) { return data[k] == null ? '' : data[k]; }; %>
-<div class="col-12 text-left text-start">
+<div class="col-12 text-start">
   <h1><%= club ? 'Edit' : 'New' %> Junior Club</h1>
 
   <% if (errors.length) { %>
@@ -22,7 +22,7 @@
 
     <div class="form-group">
       <label for="venue">Venue</label>
-      <select class="form-control" id="venue" name="venue">
+      <select class="form-select" id="venue" name="venue">
         <option value="">— none —</option>
         <% venues.forEach(function(ven){ %>
           <option value="<%= ven.id %>" <%= data.venue == ven.id ? 'selected' : '' %>><%= ven.name %> — <%= ven.address %></option>

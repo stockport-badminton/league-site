@@ -100,7 +100,7 @@
               <label class="form-check-label" for="playersMove">
                 Move them to another <%= t.clubName %> team, as reserves:
               </label>
-              <select class="form-control form-control-sm mt-1" id="moveTo" name="moveTo" aria-label="Team to move the players to">
+              <select class="form-select form-select-sm mt-1" id="moveTo" name="moveTo" aria-label="Team to move the players to">
                 <option value="">Choose a team…</option>
                 <% others.forEach(function (o) { %>
                   <option value="<%= o.id %>"<%= String(data.moveTo) === String(o.id) ? ' selected' : '' %>><%= o.name %><%= o.divisionName ? ' (' + o.divisionName + ')' : '' %></option>

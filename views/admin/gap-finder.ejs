@@ -35,7 +35,7 @@
   .gf .fx.past { opacity: .55; }
 </style>
 
-<div class="col-12 gf text-left text-start">
+<div class="col-12 gf text-start">
   <h1>Gap finder</h1>
   <p class="text-muted mb-2">
     Season <%= data.season.slice(0, 4) + '/' + data.season.slice(6) %>, read live from
@@ -58,8 +58,8 @@
   <% } %>
 
   <ul class="nav nav-tabs mb-3" role="tablist">
-    <li class="nav-item"><a class="nav-link active" id="tab-move" data-toggle="tab" data-bs-toggle="tab" href="#panel-move" role="tab">Move a match</a></li>
-    <li class="nav-item"><a class="nav-link" id="tab-cal" data-toggle="tab" data-bs-toggle="tab" href="#panel-cal" role="tab">Club calendar</a></li>
+    <li class="nav-item"><a class="nav-link active" id="tab-move" data-bs-toggle="tab" href="#panel-move" role="tab">Move a match</a></li>
+    <li class="nav-item"><a class="nav-link" id="tab-cal" data-bs-toggle="tab" href="#panel-cal" role="tab">Club calendar</a></li>
   </ul>
 
   <div class="tab-content">
@@ -67,19 +67,19 @@
       <div class="form-row">
         <div class="form-group col-md-4">
           <label for="mClub" class="small mb-1">Club</label>
-          <select class="form-control form-control-sm" id="mClub"></select>
+          <select class="form-select form-select-sm" id="mClub"></select>
         </div>
         <div class="form-group col-md-4">
           <label for="mWatch" class="small mb-1">Also watch <span class="text-muted">(optional)</span></label>
-          <select class="form-control form-control-sm" id="mWatch"></select>
+          <select class="form-select form-select-sm" id="mWatch"></select>
         </div>
         <div class="form-group col-md-4" id="mWatchMGroup">
           <label for="mWatchM" class="small mb-1">Also watch in Manchester <span class="text-muted">(optional)</span></label>
-          <select class="form-control form-control-sm" id="mWatchM"></select>
+          <select class="form-select form-select-sm" id="mWatchM"></select>
         </div>
         <div class="form-group col-md-12">
           <label for="mFix" class="small mb-1">Home match to move (still to be played)</label>
-          <select class="form-control form-control-sm" id="mFix"></select>
+          <select class="form-select form-select-sm" id="mFix"></select>
         </div>
       </div>
       <div id="moveOut"></div>
@@ -89,15 +89,15 @@
       <div class="form-row">
         <div class="form-group col-md-4">
           <label for="cClub" class="small mb-1">Club</label>
-          <select class="form-control form-control-sm" id="cClub"></select>
+          <select class="form-select form-select-sm" id="cClub"></select>
         </div>
         <div class="form-group col-md-4">
           <label for="cWatch" class="small mb-1">Also watch <span class="text-muted">(optional)</span></label>
-          <select class="form-control form-control-sm" id="cWatch"></select>
+          <select class="form-select form-select-sm" id="cWatch"></select>
         </div>
         <div class="form-group col-md-4" id="cWatchMGroup">
           <label for="cWatchM" class="small mb-1">Also watch in Manchester <span class="text-muted">(optional)</span></label>
-          <select class="form-control form-control-sm" id="cWatchM"></select>
+          <select class="form-select form-select-sm" id="cWatchM"></select>
         </div>
       </div>
       <p class="small text-muted">

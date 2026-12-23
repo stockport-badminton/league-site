@@ -35,14 +35,14 @@
           </div>
           <div class="form-group">
             <label for="gender">Gender</label>
-            <select name="gender" id="gender" class="form-control">
+            <select name="gender" id="gender" class="form-select">
               <option value="Male">Male</option>
               <option value="Female">Female</option>
             </select>
           </div>
           <div class="form-group">
             <label for="club">Club</label>
-            <select name="club" id="club" class="form-control">
+            <select name="club" id="club" class="form-select">
               <% club_list.forEach(function(club){ %>
                 <option value="<%= club.id %>"><%= club.name %></option>
               <% }) %>
@@ -51,7 +51,7 @@
           </div>
           <div class="form-group">
             <label for="team">team</label>
-            <select name="team" id="team" class="form-control">
+            <select name="team" id="team" class="form-select">
             </select>
           </div>
           <div class="form-group">

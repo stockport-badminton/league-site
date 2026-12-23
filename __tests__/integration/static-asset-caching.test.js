@@ -31,8 +31,7 @@ const SHELL = [
   ['/static/beta/css/custom.css', 'static/beta/css/custom.css'],
   ['/scripts/bootstrap/dist/css/bootstrap.min.css', 'node_modules/bootstrap/dist/css/bootstrap.min.css'],
   ['/scripts/jquery/dist/jquery.min.js', 'node_modules/jquery/dist/jquery.min.js'],
-  ['/scripts/popper.js/dist/umd/popper.min.js', 'node_modules/popper.js/dist/umd/popper.min.js'],
-  ['/scripts/bootstrap/dist/js/bootstrap.min.js', 'node_modules/bootstrap/dist/js/bootstrap.min.js'],
+  ['/scripts/bootstrap/dist/js/bootstrap.bundle.min.js', 'node_modules/bootstrap/dist/js/bootstrap.bundle.min.js'],
 ];
 
 describe('the rendered page asks for versioned shell assets', () => {

@@ -274,7 +274,7 @@
         [1, 2, 3].forEach(function (n) {
           var slot = side + kind + n;
           var roster = boot.players[side + (kind === 'Man' ? 'Male' : 'Female')];
-          var select = el('select', { className: 'form-control form-control-sm', 'data-slot': slot,
+          var select = el('select', { className: 'form-select form-select-sm', 'data-slot': slot,
             'aria-label': (side === 'home' ? boot.home : boot.away) + ' ' + slotLabel(slot) });
           select.appendChild(el('option', { value: '', text: 'Choose…' }));
           select.appendChild(el('option', { value: '0', text: 'No player' }));

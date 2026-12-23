@@ -115,6 +115,10 @@ height: 70px; /* Set the fixed height of the footer here */
 line-height: 70px; /* Vertically center the text there */
 background-color: var(--sdbl-purple);
 }
+/* Bootstrap 5 paints a table white (--bs-table-bg is the body colour); under 4 tables were
+   transparent over the page's background image, and the league and results tables are
+   meant to look that way (HARD-50). Row colours (table-danger etc.) set their own. */
+.table { --bs-table-bg: transparent; }
 /* table padding overrid */
 .table td, .table th {
 padding: .25rem;
@@ -293,9 +297,10 @@ table.dataTable thead .sorting:before, table.dataTable thead .sorting:after, tab
   margin-right: 0.3rem;
 }
 
-.filter-field select.form-control {
+.filter-field select.form-select {
   height: auto;
-  padding: 0.4rem 0.5rem;
+  /* the right padding is form-select's room for its arrow */
+  padding: 0.4rem 2.25rem 0.4rem 0.5rem;
   font-size: 0.9rem;
 }
 
@@ -304,6 +309,13 @@ table.dataTable thead .sorting:before, table.dataTable thead .sorting:after, tab
  * .btn-primary globally, which is used all over the site. */
 .filter-apply,
 .filter-apply.btn-primary {
+  /* Bootstrap 5 colours a button through these variables, on hover and focus as well. */
+  --bs-btn-bg: var(--sdbl-purple);
+  --bs-btn-border-color: var(--sdbl-purple);
+  --bs-btn-hover-bg: var(--sdbl-purple-dark);
+  --bs-btn-hover-border-color: var(--sdbl-purple-dark);
+  --bs-btn-active-bg: var(--sdbl-purple-dark);
+  --bs-btn-active-border-color: var(--sdbl-purple-dark);
   flex: 0 0 auto;
   white-space: nowrap;
   border-color: var(--sdbl-purple);
@@ -620,21 +632,54 @@ table.colsearch-on .dt-colsearch-row {
   }
 }
 
+/* Bootstrap 5's Reboot makes every scroll smooth (`:root { scroll-behavior: smooth }`);
+   4 did not. The roster editor scrolls the page with window.scrollBy on every frame of a
+   drag near the window's edge, and under smooth scrolling each call restarts an animation,
+   so the page lagged behind the finger and rows were measured mid-scroll
+   (e2e/roster-edit.spec.js, "does not drop them into the reserves"). Back to instant, as
+   it was under 4 (HARD-50). */
+:root { scroll-behavior: auto; }
+
+/* A page title with its icon links beside it, in a .row (the results pages). Bootstrap 5
+   makes every child of a .row a full-width column (`.row > *`), which stacked the icons one
+   per line; under 4 they sat beside the title. They are not columns (HARD-50). */
+.sbl-title-row > * { flex: 0 1 auto; width: auto; padding-left: 0; padding-right: 0; }
+
+/* Bootstrap 5's breadcrumb has no padding or background; these are 4's (HARD-50). */
+.breadcrumb {
+  --bs-breadcrumb-padding-x: 1rem;
+  --bs-breadcrumb-padding-y: 0.75rem;
+  --bs-breadcrumb-margin-bottom: 1rem;
+  --bs-breadcrumb-bg: #e9ecef;
+  --bs-breadcrumb-border-radius: 0.25rem;
+}
+
+/* Bootstrap 4's Reboot gave every label a bottom margin; 5 moved it onto .form-label, which
+   none of the forms here use, so every form lost 8px per field. Bootstrap 4's values,
+   including its exception for checkbox labels (HARD-50). */
+label { margin-bottom: 0.5rem; }
+.form-check-label { margin-bottom: 0; }
+
 /* Bootstrap 4 names, kept after the move to 5 (HARD-50). Bootstrap 5 dropped all three,
-   and ~450 uses in views/ rely on them. Until the cutover these repeat Bootstrap 4's own
-   values, so nothing changes; afterwards they are the only rules. `form-inline` keeps its
+   and ~450 uses in views/ rely on them. These repeat Bootstrap 4's own values and are now
+   the only rules for them. `form-inline` keeps its
    phone behaviour — fields full width below 576px, side by side above — which no utility
    class in either version gives (`w-auto` has no breakpoint form). */
 .form-group { margin-bottom: 1rem; }
 .form-row { display: flex; flex-wrap: wrap; margin-right: -5px; margin-left: -5px; }
 .form-row > .col, .form-row > [class*="col-"] { padding-right: 5px; padding-left: 5px; }
+/* Under 4 every col-* was full width below its breakpoint; 5 leaves that to `.row > *`, and a
+   .form-row is not a .row, so its col-md-6 fields shrank to their contents on a phone (the
+   Messer wizard's Section and Date). 5's own rule, at zero specificity so col-md-6's 50%
+   still wins from md up. */
+:where(.form-row > .col, .form-row > [class*="col-"]) { flex-shrink: 0; width: 100%; max-width: 100%; }
 .form-inline { display: flex; flex-flow: row wrap; align-items: center; }
 @media (min-width: 576px) {
   .form-inline .form-control, .form-inline .form-select { display: inline-block; width: auto; vertical-align: middle; }
 }
 
 /* The scorecard pages' welcome/result panel. It was Bootstrap 4's `.jumbotron`, which 5
-   dropped; these are 4.6's own values, so nothing changes now or at the cutover (HARD-50). */
+   dropped; these are 4.6's own values, so it looked the same either side of the move (HARD-50). */
 .sbl-hero { padding: 2rem 1rem; margin-bottom: 2rem; background-color: #e9ecef; border-radius: 0.3rem; }
 @media (min-width: 576px) {
   .sbl-hero { padding: 4rem 2rem; }

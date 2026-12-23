@@ -24,8 +24,7 @@ const ROOT = path.join(__dirname, '..');
 // reads the package from disk and nothing fetches it.)
 const VENDOR_DIRS = [
   'bootstrap/dist',
-  'jquery/dist',
-  'popper.js/dist'
+  'jquery/dist'
 ];
 
 const YEAR = 'public, max-age=31536000, immutable';

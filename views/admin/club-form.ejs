@@ -12,7 +12,7 @@
 
     <div class="form-group">
       <label for="venue">Club (practice) venue</label>
-      <select class="form-control" id="venue" name="venue">
+      <select class="form-select" id="venue" name="venue">
         <option value="">— none —</option>
         <% venues.forEach(function(v){ %>
           <option value="<%= v.id %>" <%= club && club.venue == v.id ? 'selected' : '' %>><%= v.name %></option>
@@ -22,7 +22,7 @@
 
     <div class="form-group">
       <label for="matchVenue">Match venue</label>
-      <select class="form-control" id="matchVenue" name="matchVenue">
+      <select class="form-select" id="matchVenue" name="matchVenue">
         <option value="">— none —</option>
         <% venues.forEach(function(v){ %>
           <option value="<%= v.id %>" <%= club && club.matchVenue == v.id ? 'selected' : '' %>><%= v.name %></option>

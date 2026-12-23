@@ -30,7 +30,7 @@
     </div>
     <div class="roster-actions">
       <% if (isSuperAdmin && clubs && clubs.length > 1) { %>
-        <select class="form-control form-control-sm" id="club-switch" aria-label="Switch club"
+        <select class="form-select form-select-sm" id="club-switch" aria-label="Switch club"
                 style="width:auto">
           <% clubs.forEach(function(name) { %>
             <option value="<%= encodeURIComponent(name) %>" <%= name === clubName ? 'selected' : '' %>><%= name %></option>
@@ -81,15 +81,13 @@
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title" id="rosterMoveTitle">Move player</h5>
-        <button type="button" class="close" data-dismiss="modal" data-bs-dismiss="modal" aria-label="Close">
-          <span aria-hidden="true">&times;</span>
-        </button>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
         <p class="text-muted small" id="rosterMoveWho"></p>
         <div class="form-group">
           <label for="rosterMoveTeam">Team</label>
-          <select class="form-control" id="rosterMoveTeam">
+          <select class="form-select" id="rosterMoveTeam">
             <% moveTargets.forEach(function(t) { %>
               <option value="<%= t.id %>"><%= t.name %></option>
             <% }) %>
@@ -97,7 +95,7 @@
         </div>
         <div class="form-group">
           <label for="rosterMoveSection">Position</label>
-          <select class="form-control" id="rosterMoveSection">
+          <select class="form-select" id="rosterMoveSection">
             <option value="nominated">Nominated</option>
             <option value="reserve" selected>Reserve</option>
           </select>
@@ -107,7 +105,7 @@
         </p>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-outline-secondary" data-dismiss="modal" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
         <button type="button" class="btn btn-primary" id="rosterMoveConfirm">Move player</button>
       </div>
     </div>
@@ -122,9 +120,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title" id="rosterAddTitle">Add a player</h5>
-        <button type="button" class="close" data-dismiss="modal" data-bs-dismiss="modal" aria-label="Close">
-          <span aria-hidden="true">&times;</span>
-        </button>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body roster-finder">
         <p class="text-muted small" id="rosterAddTarget"></p>
@@ -134,9 +130,7 @@
           <div class="input-group">
             <input type="text" class="form-control" id="rosterAddSearch"
                    placeholder="Surname or first name" autocomplete="off">
-            <div class="input-group-append">
-              <button class="btn btn-outline-secondary" type="button" id="rosterAddSearchBtn">Search</button>
-            </div>
+            <button class="btn btn-outline-secondary" type="button" id="rosterAddSearchBtn">Search</button>
           </div>
           <small class="form-text text-muted">
             Searches the whole league, so you can see whether someone is already registered.
@@ -151,11 +145,11 @@
           <h6>Or create a new player</h6>
           <div class="form-row">
             <div class="col-sm-5 mb-2">
-              <label class="sr-only visually-hidden" for="rosterNewFirst">First name</label>
+              <label class="visually-hidden" for="rosterNewFirst">First name</label>
               <input type="text" class="form-control" id="rosterNewFirst" placeholder="First name" maxlength="60">
             </div>
             <div class="col-sm-5 mb-2">
-              <label class="sr-only visually-hidden" for="rosterNewFamily">Family name</label>
+              <label class="visually-hidden" for="rosterNewFamily">Family name</label>
               <input type="text" class="form-control" id="rosterNewFamily" placeholder="Family name" maxlength="60">
             </div>
             <div class="col-sm-2 mb-2">

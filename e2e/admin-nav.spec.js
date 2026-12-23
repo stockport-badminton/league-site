@@ -9,7 +9,7 @@ async function openAdminMenu(page, phone) {
   await page.goto('/admin');
   if (phone) await page.locator('.navbar-toggler').click();
   await page.locator('#dropdown01').last().click();
-  const menu = page.locator('.dropdown-menu-right.show');
+  const menu = page.locator('.dropdown-menu-end.show');
   await expect(menu).toBeVisible();
   return menu;
 }

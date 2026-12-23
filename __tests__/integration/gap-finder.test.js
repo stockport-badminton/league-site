@@ -64,7 +64,7 @@ it('offers Manchester clubs to watch, and says when they could not be read', asy
   expect(embedded(res.text, 'gf-data').watchClubs[0].key).toBe('m:yeti');
   // Its own picker on each tab, beside ours.
   expect(res.text).toMatch(/<label for="cWatchM"[^>]*>Also watch in Manchester/);
-  expect(res.text).toContain('<select class="form-control form-control-sm" id="mWatchM"></select>');
+  expect(res.text).toContain('<select class="form-select form-select-sm" id="mWatchM"></select>');
   GapFinder.load.mockResolvedValue({ ...DATA, mcrblStatus: 'failed' });
   res = await request(app).get('/admin/gap-finder');
   expect(res.text).toContain("Manchester's fixtures (mcrbl.org.uk) could not be read just now");

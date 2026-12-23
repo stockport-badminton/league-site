@@ -1,29 +1,20 @@
 const fs = require('fs');
 const path = require('path');
 
-// Bootstrap 4 names only ever go down (HARD-50).
+// No Bootstrap 4 names (HARD-50).
 //
-// The site moves from Bootstrap 4.6 to 5.3 in the 2027 off-season. Until then templates
-// carry both versions' names side by side — `data-toggle="modal" data-bs-toggle="modal"`,
-// `ml-2 ms-2`, `sr-only visually-hidden` — so the markup is ready and nothing visible
-// changes; whichever version is not loaded ignores the other's name. This test holds that
-// line: a Bootstrap 4 name on its own is a thing the cutover would break, and new work
-// that adds one makes the cutover bigger (it grew by a third between 29 Oct and 25 Nov 2026,
-// all of it from new pages).
+// The site moved from Bootstrap 4.6 to 5.3 over Christmas 2026. Before that, templates
+// carried both versions' names side by side so the markup was ready a page at a time; at the
+// cutover the Bootstrap 4 halves were deleted. Bootstrap 5 ignores a Bootstrap 4 name, so one
+// put back fails silently: `data-toggle` opens nothing, `sr-only` puts screen-reader text on
+// the page, `badge-warning` loses its colour, `<select class="form-control">` its arrow.
+// This test fails on any of them, partner or not, in views/ and static/beta/js/.
 //
-// Every file is at zero since the scorecard templates were done (11 Dec 2026). If a file
-// ever needs a ceiling again, add it below; lower it as you convert, delete it at zero.
-//
-// NOT checked here, because doubling them up does not work and they change at the cutover
-// itself (HARD-50 step 5): `form-control` → `form-select` on a <select> (under 5 the two
-// fight), `close` → `btn-close` (the inner &times; would show), `input-group-append`,
-// `custom-control`, `custom-file` (the scorecard photo picker). At the cutover this test becomes the strict guard of step 7, which
-// fails on the Bootstrap 4 name whether or not its partner is there.
+// `form-group`, `form-row` and `form-inline` are not here: they are kept, with their rules in
+// static/beta/css/custom.css (HARD-50 step 3).
 
 const ROOT = path.join(__dirname, '..', '..');
 const DIRS = ['views', 'static/beta/js'];
-
-const CEILING = {};
 
 const BP = '((?:sm|md|lg|xl)-)?';
 const COLOURS = 'primary|secondary|success|danger|warning|info|light|dark';
@@ -47,7 +38,8 @@ const CLASS_RULES = [
   [/^text-monospace$/, () => 'font-monospace'],
   [/^no-gutters$/, () => 'g-0'],
   [new RegExp(`^dropdown-menu-${BP}(left|right)$`), (m, bp = '', side) => `dropdown-menu-${bp}${side === 'left' ? 'start' : 'end'}`],
-  [/^(btn-block|jumbotron|custom-select|card-deck|card-columns|embed-responsive)$/, () => null],
+  [/^(btn-block|jumbotron|card-deck|card-columns|embed-responsive|media-body|input-group-(append|prepend)|form-control-(file|range)|thead-(light|dark)|text-justify|pre-scrollable|text-hide)$/, () => null],
+  [/^custom-(select|file|file-input|file-label|control|control-input|control-label|checkbox|radio|switch|range)$/, () => null],
 ];
 
 // Bootstrap's own data attributes. Others the site uses (data-content, data-placement…)
@@ -73,30 +65,44 @@ const classLists = (src, js) => js
   : [...src.matchAll(CLASS_LIST)].map(m => m[2])
     .concat([...src.matchAll(SCRIPTLET)].flatMap(([, code]) => [...code.matchAll(STRING)].map(m => m[2])));
 
-function unpaired(src, { js = false } = {}) {
+function bootstrap4Names(src, { js = false } = {}) {
   const found = [];
   for (const list of classLists(src, js)) {
     // Tokens, so a class inside an EJS conditional — class="<%= x ? 'text-right' : '' %>" —
-    // is still seen. Its partner has to be in the same class list.
+    // is still seen.
     const tokens = new Set(list.split(/[^a-zA-Z0-9-]+/).filter(Boolean));
     for (const token of tokens) {
       for (const [re, partner] of CLASS_RULES) {
         const m = token.match(re);
         if (!m) continue;
         const want = partner(...m);
-        if (want === null || !tokens.has(want)) found.push(want ? `${token} without ${want}` : token);
+        found.push(want ? `${token} (now ${want})` : token);
         break;
       }
     }
   }
-  for (const [tag] of src.matchAll(TAG)) {
-    for (const attr of DATA_ATTRS) {
-      if (new RegExp(`\\sdata-${attr}\\s*=`).test(tag) && !new RegExp(`\\sdata-bs-${attr}\\s*=`).test(tag)) {
-        found.push(`data-${attr} without data-bs-${attr}`);
-      }
+  // Words that are ordinary JS strings too ('close' is an event name), so only looked for in
+  // a class list proper: class="…" or className.
+  for (const [, , list] of src.matchAll(CLASS_LIST)) {
+    for (const token of new Set(list.split(/[^a-zA-Z0-9-]+/))) {
+      if (token === 'close') found.push('close (now btn-close)');
+      if (token === 'media') found.push('media');
     }
   }
-  // A selector on a Bootstrap 4 attribute stops matching when the cutover deletes it.
+  for (const [tag] of src.matchAll(TAG)) {
+    for (const attr of DATA_ATTRS) {
+      if (new RegExp(`\\sdata-${attr}\\s*=`).test(tag)) found.push(`data-${attr} (now data-bs-${attr})`);
+    }
+    // A <select> styled as a text box: under 5 it has no arrow.
+    if (/^<select\b/i.test(tag) && /\bclass\s*=\s*\\?["'][^"']*(?<![\w-])form-control(?![\w-])/.test(tag)) {
+      found.push('<select class="form-control"> (now form-select)');
+    }
+  }
+  // A select built in JS: el('select', 'form-control …') or el('select', { className: 'form-control …' }).
+  for (const _ of src.matchAll(/\(\s*['"]select['"]\s*,\s*(?:\{\s*className\s*:\s*)?['"][^'"]*(?<![\w-])form-control(?![\w-])/g)) {
+    found.push("el('select', 'form-control') (now form-select)");
+  }
+  // A selector on a Bootstrap 4 attribute matches nothing now that none carries it.
   // Select on a class or id of the page's own instead (fixture-date-edit.js, 25 Nov 2026).
   for (const [sel] of src.matchAll(/\[data-(?:toggle|target|dismiss)\b/g)) found.push(`selector ${sel}`);
   return found;
@@ -116,59 +122,62 @@ const counts = Object.fromEntries(DIRS
   .map(f => path.relative(ROOT, f).split(path.sep).join('/'))
   // Emails are mailed HTML built from their own styles; Bootstrap is never loaded there.
   .filter(rel => !rel.startsWith('views/emails/'))
-  .map(rel => [rel, unpaired(fs.readFileSync(path.join(ROOT, rel), 'utf8'), { js: rel.endsWith('.js') })])
+  .map(rel => [rel, bootstrap4Names(fs.readFileSync(path.join(ROOT, rel), 'utf8'), { js: rel.endsWith('.js') })])
   .filter(([, found]) => found.length > 0));
 
-describe('Bootstrap 4 names without their Bootstrap 5 partner (HARD-50)', () => {
-  it('are only in the files still to convert, and no more of them', () => {
-    const over = Object.entries(counts)
-      .filter(([f, found]) => found.length > (CEILING[f] || 0))
-      .map(([f, found]) => `${f}: ${found.length} (ceiling ${CEILING[f] || 0}) — ${[...new Set(found)].join(', ')}`);
-    expect(over).toEqual([]);
-  });
-
-  // The list is the to-do list for the cutover, so it says exactly what is left.
-  it('have ceilings that match what is left: lower one when you convert', () => {
-    const under = Object.entries(CEILING)
-      .filter(([f, ceiling]) => (counts[f] || []).length < ceiling)
-      .map(([f, ceiling]) => `${f}: ${(counts[f] || []).length} (ceiling ${ceiling})`);
-    expect(under).toEqual([]);
+describe('Bootstrap 4 names (HARD-50)', () => {
+  it('are gone from views/ and static/beta/js/', () => {
+    const left = Object.entries(counts).map(([f, found]) => `${f}: ${[...new Set(found)].join(', ')}`);
+    expect(left).toEqual([]);
   });
 
   // A guard that has quietly stopped matching passes for the wrong reason.
-  it('recognises an unpaired name, and accepts a paired one', () => {
-    expect(unpaired('<a href="#m" data-toggle="modal" data-target="#m">')).toEqual(
-      ['data-toggle without data-bs-toggle', 'data-target without data-bs-target']);
-    expect(unpaired('<a href="#m" data-toggle="modal" data-bs-toggle="modal" data-target="#m" data-bs-target="#m">')).toEqual([]);
-    expect(unpaired('<button type="button"\n  class="close" data-dismiss="modal">')).toEqual(['data-dismiss without data-bs-dismiss']);
-    expect(unpaired('<td class="text-right">')).toEqual(['text-right without text-end']);
-    expect(unpaired('<td class="text-right text-end">')).toEqual([]);
-    expect(unpaired('<div class="text-md-left">')).toEqual(['text-md-left without text-md-start']);
-    expect(unpaired('<i class="ml-2 mr-auto ms-2 me-auto pl-md-3 ps-md-3">')).toEqual([]);
-    expect(unpaired('<i class="ml-n1">')).toEqual(['ml-n1 without ms-n1']);
-    expect(unpaired('<span class="badge badge-warning">')).toEqual(['badge-warning without text-bg-warning']);
-    expect(unpaired('<span class="badge badge-warning text-bg-warning">')).toEqual([]);
-    expect(unpaired('<span class="sr-only">')).toEqual(['sr-only without visually-hidden']);
-    expect(unpaired('<div class="row no-gutters g-0">')).toEqual([]);
-    expect(unpaired('<button class="btn btn-block">')).toEqual(['btn-block']);
-    expect(unpaired('<button class="btn d-block w-100">')).toEqual([]);
-    expect(unpaired(`<td class="<%= x ? 'text-right' : '' %>">`)).toEqual(['text-right without text-end']);
-    expect(unpaired(`var s = '<span class="badge badge-info">';`)).toEqual(['badge-info without text-bg-info']);
-    expect(unpaired(`el('button', { className: 'btn btn-block' })`, { js: true })).toEqual(['btn-block']);
-    expect(unpaired(`el('p', 'small font-weight-bold', 'Already on file?')`, { js: true })).toEqual(['font-weight-bold without fw-bold']);
-    expect(unpaired(`el('p', 'small font-weight-bold fw-bold', 'Text-right is fine')`, { js: true })).toEqual([]);
-    expect(unpaired(`$x.attr('title', "don't").text('a')`, { js: true })).toEqual([]);
-    expect(unpaired('<div data-toggle="<%= a > b ? 1 : 2 %>">')).toEqual(['data-toggle without data-bs-toggle']);
-    expect(unpaired(`$('a[data-target="#exampleModal"]').click(f)`, { js: true })).toEqual(['selector [data-target']);
-    expect(unpaired(`$('a.js-rearrange-link').click(f)`, { js: true })).toEqual([]);
-    expect(unpaired('<span class="badge badge-<%= colour %>">')).toEqual(['badge- without text-bg-']);
-    expect(unpaired('<span class="badge badge-<%= colour %> text-bg-<%= colour %>">')).toEqual([]);
-    expect(unpaired(`<% var badge = { up: 'badge-success', down: 'badge-danger text-bg-danger' }[z]; %>`))
-      .toEqual(['badge-success without text-bg-success']);
-    expect(unpaired(`<%# a comment naming 'badge-success' %><%= 'text-right' %>`)).toEqual([]);
-    // The site's own data attributes and bootstrap-5-only names pass.
-    expect(unpaired('<a data-content="x" data-placement="top" data-fixture-id="3" class="ms-2 text-end">')).toEqual([]);
-    // Not a class list: CSS in a style attribute, and words in text.
-    expect(unpaired('<p style="text-align: right; border-left: 0">text-right is a class</p>')).toEqual([]);
+  it('are recognised, with or without their Bootstrap 5 partner', () => {
+    const n = (src, opts) => bootstrap4Names(src, opts);
+    expect(n('<a href="#m" data-toggle="modal" data-target="#m">')).toEqual(
+      ['data-toggle (now data-bs-toggle)', 'data-target (now data-bs-target)']);
+    expect(n('<a href="#m" data-toggle="modal" data-bs-toggle="modal">')).toEqual(['data-toggle (now data-bs-toggle)']);
+    expect(n('<a href="#m" data-bs-toggle="modal" data-bs-target="#m">')).toEqual([]);
+    expect(n('<button type="button"\n  class="btn-close" data-dismiss="modal">')).toEqual(['data-dismiss (now data-bs-dismiss)']);
+    expect(n('<button type="button" class="close" data-bs-dismiss="modal">')).toEqual(['close (now btn-close)']);
+    expect(n(`b.innerHTML = '<button type="button" class="close ms-1">';`, { js: true })).toEqual(['close (now btn-close)']);
+    expect(n('<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>')).toEqual([]);
+    expect(n('<td class="text-right text-end">')).toEqual(['text-right (now text-end)']);
+    expect(n('<td class="text-end">')).toEqual([]);
+    expect(n('<div class="text-md-left">')).toEqual(['text-md-left (now text-md-start)']);
+    expect(n('<i class="ms-2 me-auto ps-md-3">')).toEqual([]);
+    expect(n('<i class="ml-n1">')).toEqual(['ml-n1 (now ms-n1)']);
+    expect(n('<span class="badge badge-warning">')).toEqual(['badge-warning (now text-bg-warning)']);
+    expect(n('<span class="badge text-bg-warning">')).toEqual([]);
+    expect(n('<span class="sr-only visually-hidden">')).toEqual(['sr-only (now visually-hidden)']);
+    expect(n('<div class="row no-gutters">')).toEqual(['no-gutters (now g-0)']);
+    expect(n('<button class="btn btn-block">')).toEqual(['btn-block']);
+    expect(n('<div class="input-group-append">')).toEqual(['input-group-append']);
+    expect(n('<div class="custom-file"><input class="custom-file-input">')).toEqual(['custom-file', 'custom-file-input']);
+    expect(n('<thead class="thead-light">')).toEqual(['thead-light']);
+    expect(n('<input type="file" class="form-control-file">')).toEqual(['form-control-file']);
+    expect(n('<select class="form-control" id="x">')).toEqual(['<select class="form-control"> (now form-select)']);
+    expect(n('<select\n  name="x" class="form-control form-control-sm">')).toEqual(['<select class="form-control"> (now form-select)']);
+    expect(n('<select class="form-select form-select-sm"><input class="form-control">')).toEqual([]);
+    expect(n(`var s = el('select', 'form-control form-control-sm');`, { js: true })).toEqual(["el('select', 'form-control') (now form-select)"]);
+    expect(n(`var s = el('select', { className: 'form-control', 'data-slot': x });`, { js: true })).toEqual(["el('select', 'form-control') (now form-select)"]);
+    expect(n(`var s = el('select', 'form-select'); var i = el('input', 'form-control');`, { js: true })).toEqual([]);
+    expect(n(`<td class="<%= x ? 'text-right' : '' %>">`)).toEqual(['text-right (now text-end)']);
+    expect(n(`var s = '<span class="badge badge-info">';`)).toEqual(['badge-info (now text-bg-info)']);
+    expect(n(`el('button', { className: 'btn btn-block' })`, { js: true })).toEqual(['btn-block']);
+    expect(n(`el('p', 'small font-weight-bold', 'Already on file?')`, { js: true })).toEqual(['font-weight-bold (now fw-bold)']);
+    expect(n(`el('p', 'small fw-bold', 'Text-right is fine')`, { js: true })).toEqual([]);
+    expect(n(`$x.attr('title', "don't").text('a')`, { js: true })).toEqual([]);
+    expect(n('<div data-toggle="<%= a > b ? 1 : 2 %>">')).toEqual(['data-toggle (now data-bs-toggle)']);
+    expect(n(`$('a[data-target="#exampleModal"]').click(f)`, { js: true })).toEqual(['selector [data-target']);
+    expect(n(`$('a.js-rearrange-link').click(f)`, { js: true })).toEqual([]);
+    expect(n('<span class="badge badge-<%= colour %>">')).toEqual(['badge- (now text-bg-)']);
+    expect(n('<span class="badge text-bg-<%= colour %>">')).toEqual([]);
+    expect(n(`<% var badge = { up: 'badge-success', down: 'text-bg-danger' }[z]; %>`)).toEqual(['badge-success (now text-bg-success)']);
+    expect(n(`<%# a comment naming 'badge-success' %><%= 'text-right' %>`)).toEqual([]);
+    // The site's own data attributes and words that only look like class names pass.
+    expect(n('<a data-content="x" data-placement="top" data-fixture-id="3" class="ms-2 text-end">')).toEqual([]);
+    expect(n('<p style="text-align: right; border-left: 0">text-right is a class; close the door</p>')).toEqual([]);
+    expect(n(`dialog.addEventListener('close', f); event.notification.close();`, { js: true })).toEqual([]);
   });
 });

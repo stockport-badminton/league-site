@@ -7,7 +7,7 @@
 <p><%= error %></p>
 <% }
   else { %>
-<div class="row col-12">
+<div class="row col-12 sbl-title-row">
     <h1><%= division.replace('-',' ') %></h1>
     <% if (typeof tablePath !== 'undefined') { %><a class="text-secondary" href="<%= tablePath %>" aria-label="League table"><%- icon('ranking-star', { class: 'icon-float' }) %></a><% } %>
     <a class="text-secondary" href="<%= path.replace('\/results-grid\/','\/results\/') %>"><%- icon('bars', { class: 'icon-float' }) %></a>
@@ -16,7 +16,7 @@
 <div class="table-responsive">
     <% for (division of jsonResult){ %>
     <% if (jsonResult.length > 1) { %>
-    <div class="text-left text-start">
+    <div class="text-start">
         <h3><%= division.division %></h3>
     </div>
     <% } %>

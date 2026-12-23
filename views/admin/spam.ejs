@@ -3,7 +3,7 @@
 
 <%# useRosterCss for the same reason the roster pages need it: roster.css is what undoes
     the global `.starter-template { text-align: center }`. %>
-<div class="roster-page container-fluid text-left text-start">
+<div class="roster-page container-fluid text-start">
 
   <h1>Spam controls</h1>
 
@@ -20,7 +20,7 @@
   <form method="post" action="/admin/spam" class="form-row align-items-end mb-4">
     <div class="form-group col-12 col-md-2">
       <label for="kind">Type</label>
-      <select class="form-control" id="kind" name="kind">
+      <select class="form-select" id="kind" name="kind">
         <% kinds.forEach(function(k){ %><option value="<%= k %>"><%= k %></option><% }) %>
       </select>
     </div>
@@ -53,16 +53,16 @@
       <table class="table table-sm">
         <thead><tr>
           <th>Verdict</th><th>Reason</th>
-          <th class="text-right text-end">Last 24h</th><th class="text-right text-end">Last 7 days</th><th class="text-right text-end">All time</th>
+          <th class="text-end">Last 24h</th><th class="text-end">Last 7 days</th><th class="text-end">All time</th>
         </tr></thead>
         <tbody>
           <% stats.forEach(function(s){ %>
             <tr class="<%= s.verdict === 'rejected' ? '' : 'table-success' %>">
               <td><%= s.verdict %></td>
               <td><%= s.reason || '—' %></td>
-              <td class="text-right text-end"><%= s.last24h %></td>
-              <td class="text-right text-end"><%= s.last7 %></td>
-              <td class="text-right text-end"><%= s.n %></td>
+              <td class="text-end"><%= s.last24h %></td>
+              <td class="text-end"><%= s.last7 %></td>
+              <td class="text-end"><%= s.n %></td>
             </tr>
           <% }) %>
         </tbody>

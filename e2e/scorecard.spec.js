@@ -19,10 +19,10 @@ test.describe('/scorecard-beta', function () {
     const guard = await readOnly(page, baseURL);
     await page.goto('/scorecard-beta');
 
-    // The modal is closed until the trigger is clicked. This is the assertion
-    // most exposed to a Bootstrap 5 upgrade: the trigger is
-    // `data-toggle="modal" href="#signupModal"`, which BS5 renames to
-    // data-bs-toggle / data-bs-target. Under BS5 the click would do nothing.
+    // The modal is closed until the trigger is clicked. This was the assertion most
+    // exposed to the Bootstrap 5 upgrade (HARD-50): the trigger is
+    // `data-bs-toggle="modal" href="#signupModal"`, and with Bootstrap 4's
+    // `data-toggle` the click does nothing.
     await expect(page.locator(MODAL)).toBeHidden();
 
     await page.getByRole('link', { name: /Enter Result/i }).first().click();

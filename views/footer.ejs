@@ -19,9 +19,10 @@
     <!-- Placed at the end of the document so the pages load faster -->
 
 
-    <!-- jQuery, Popper, Bootstrap JS — self-hosted from node_modules so they work offline -->
+    <!-- jQuery, then Bootstrap 5's bundle (it carries Popper 2) — self-hosted from
+         node_modules so they work offline. jQuery first: Bootstrap 5 registers its jQuery
+         plugins ($(…).modal('show')) only if it finds jQuery already loaded. -->
     <script src="<%= asset('/scripts/jquery/dist/jquery.min.js') %>"></script>
-    <script src="<%= asset('/scripts/popper.js/dist/umd/popper.min.js') %>"></script>
-    <script src="<%= asset('/scripts/bootstrap/dist/js/bootstrap.min.js') %>"></script>
+    <script src="<%= asset('/scripts/bootstrap/dist/js/bootstrap.bundle.min.js') %>"></script>
     <script src="<%= asset('/static/beta/js/actions.js') %>"></script>
     

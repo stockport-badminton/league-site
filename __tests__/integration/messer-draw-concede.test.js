@@ -66,7 +66,7 @@ describe('GET /messer-draw/:section — concessions', () => {
   ];
   beforeEach(() => Team.getMesser.mockResolvedValue(ROWS));
 
-  const concedeButtons = text => [...text.matchAll(/data-target="#concedeModal"[^>]*data-match="(\d+)"/g)].map(m => m[1]);
+  const concedeButtons = text => [...text.matchAll(/data-bs-target="#concedeModal"[^>]*data-match="(\d+)"/g)].map(m => m[1]);
 
   it('offers it on unplayed matches with both teams, and on concessions, to a messer admin', async () => {
     const res = await request(app).get('/messer-draw/a-section');

@@ -8,7 +8,7 @@
     <%# ?junior=<id>, from the junior clubs page, arrives with Junior Clubs chosen and
         that club selected. %>
     <% var juniorChosen = typeof selectedJuniorClub !== 'undefined' && !!selectedJuniorClub; %>
-    <select class="form-control" name="contactType" id="contactType">
+    <select class="form-select" name="contactType" id="contactType">
       <option disabled <%= juniorChosen ? '' : 'selected' %>>Choose..</option>
       <option value="Clubs">Club Secretaries</option>
       <option value="League">League Representatives</option>
@@ -21,7 +21,7 @@
     <label for="clubSelect">Which club are you contacting?</label>
     <%# selectedClub arrives from ?club=<id>, which the club pages link with, so
         arriving from a club page has that club already chosen. %>
-    <select class="form-control" id="clubSelect" name="clubSelect">
+    <select class="form-select" id="clubSelect" name="clubSelect">
       <option disabled <%= typeof selectedClub === 'undefined' || !selectedClub ? 'selected' : '' %>>Choose a Club</option>
       <% clubs.forEach(function(row){ %>
         <option value="<%= row['id'] %>" <%= (typeof selectedClub !== 'undefined' && String(selectedClub) === String(row['id'])) ? 'selected' : '' %>><%= row['name'] %></option>
@@ -30,7 +30,7 @@
   </div>
   <div class="form-group <%= juniorChosen ? 'd-block' : 'd-none' %>" id="juniorClubsDropDown">
     <label for="juniorClubSelect">Which junior club are you contacting?</label>
-    <select class="form-control" id="juniorClubSelect" name="juniorClubSelect">
+    <select class="form-select" id="juniorClubSelect" name="juniorClubSelect">
       <option disabled <%= juniorChosen ? '' : 'selected' %>>Choose a Junior Club</option>
       <% juniorClubs.forEach(function(row){ %>
         <option value="<%= row.id %>" <%= juniorChosen && String(selectedJuniorClub) === String(row.id) ? 'selected' : '' %>><%= row.name %></option>
@@ -39,7 +39,7 @@
   </div>
   <div class="form-group d-none" id="leagueDropDown">
     <label for="leagueSelect">Which committee member are you contacting</label>
-    <select name="leagueSelect" id="leagueSelect" class="form-control">
+    <select name="leagueSelect" id="leagueSelect" class="form-select">
       <option disabled selected>Choose...</option>
       <option value="league">League Secretary</option>
       <option value="results">Results Secretary</option>

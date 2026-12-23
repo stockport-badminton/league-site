@@ -28,6 +28,46 @@ followed it.
 > (their `CEILING` lines in the guard), plus their `close` buttons and `<select>`s. REARCH-07
 > step 4 then rewrites markup that already uses Bootstrap 5 names.
 
+> **Cutover done 23 Dec 2026** (steps 1, 4, 5, 6 and 7; not yet deployed). Bootstrap 5.3.9's
+> css and its JS bundle (Popper 2 inside) replace 4.6.2 and popper.js v1, which is
+> gone from `package.json` (`@popperjs/core` arrives only as Bootstrap's peer dependency and is
+> not served). A codemod deleted the Bootstrap 4 half of every pair; `<select>`s are
+> `form-select` (three built in JS too: `live-scorecard.js`, `player-request.js`); `close` is
+> `btn-close`; the photo picker, `input-group-append`, `thead-light` and `form-control-file`
+> are rewritten; the navbar has its `container-fluid`. The guard is strict and fails when a
+> `data-toggle=` is put back. DataTables stays on its bs4 build: paging, buttons and sorting
+> look the same under 5.
+>
+> The before-and-after screenshots (34 pages × 2, phone and desktop, Bootstrap 4 on master
+> against this change) found **six things Bootstrap 5 changes by itself**, each now in
+> `custom.css` or `roster.css` with its reason:
+> - **`.row > *`** makes every child of a `.row` a full-width column. The results pages'
+>   title and icon links stacked one per line → `.sbl-title-row`. The site-wide wrapper
+>   (`.starter-template.row` in `nav.ejs`) is left as 5 has it: its blocks become full width,
+>   so the contact form, the populated scorecard's panel and the roster editor span the page.
+>   A global rule restoring 4 was tried and dropped: at any specificity it either beat the
+>   pages' own widths (`.dt-table-shell` overflowed a phone to 1131px) or Bootstrap's own
+>   (`.form-control`, `.alert` padding).
+> - **Columns in a `.form-row`** were content-width on a phone (5 leaves base column width to
+>   `.row > *`; the Messer wizard's Section and Date shrank) → 5's rule for `.form-row` at zero
+>   specificity.
+> - **`scroll-behavior: smooth`** in the Reboot made the roster editor's edge auto-scroll lag
+>   and broke `roster-edit.spec.js` "does not drop them into the reserves" (5/5 fail without
+>   the fix, 5/5 pass with) → `:root { scroll-behavior: auto }`.
+> - **Labels lost their 8px bottom margin** (moved to `.form-label`) → 4's `label` rule.
+> - **Tables paint white** (`--bs-table-bg`) → transparent again over the background image.
+> - **Breadcrumbs lost their padding and grey** → 4's values through the `--bs-breadcrumb-*`
+>   variables.
+>
+> Left as Bootstrap 5's own: the darker `bg-dark` navbar, 24px gutters, responsive heading
+> sizes on phones (the homepage is ~1,600px shorter there), the native file input on the
+> photo picker. Seen while checking and not caused by this: at 1280px the navbar is 80px tall
+> ("Contact Us" wraps) but the body is padded for 56px, under both versions; and
+> `roster-edit.spec.js` "the row menu opens upwards…" fails locally on master too.
+>
+> Still to do: deploy, then the brief's live checks — a draft filed through the real wizard
+> (the live-scorecard demo flow), a look at the scorecard pages on a phone — before 5 Jan.
+
 ## Why
 
 The site runs **Bootstrap 4.6.2** (`package.json` says `^4.1.1`; 4.6.2 is the last 4.x).

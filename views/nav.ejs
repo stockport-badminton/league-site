@@ -1,143 +1,145 @@
     <nav class="navbar navbar-expand-md navbar-dark bg-dark fixed-top">
-      <a class="navbar-brand" href="/">
-        <span class="d-lg-block d-none">Stockport &amp; District Badminton League</span>
-        <span class="d-block d-lg-none">SDBL</span>
-      </a>
-      <button class="navbar-toggler" type="button" data-toggle="collapse" data-bs-toggle="collapse" data-target="#navbarsExampleDefault" data-bs-target="#navbarsExampleDefault" aria-controls="navbarsExampleDefault" aria-expanded="false" aria-label="Toggle navigation">
-        <span class="navbar-toggler-icon"></span>
-      </button>
+      <div class="container-fluid">
+        <a class="navbar-brand" href="/">
+          <span class="d-lg-block d-none">Stockport &amp; District Badminton League</span>
+          <span class="d-block d-lg-none">SDBL</span>
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarsExampleDefault" aria-controls="navbarsExampleDefault" aria-expanded="false" aria-label="Toggle navigation">
+          <span class="navbar-toggler-icon"></span>
+        </button>
 
-      <div class="collapse navbar-collapse" id="navbarsExampleDefault">
-        <ul class="navbar-nav mr-auto me-auto">
-          <li class="nav-item dropdown">
-            <a class="nav-link dropdown-toggle" id="dropdown01" data-toggle="dropdown" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Results</a>
-            <div class="dropdown-menu" aria-labelledby="dropdown01">
-              <a class="dropdown-item" href="/tables/All">Tables</a>
-              <a class="dropdown-item" href="/results/All">All Results</a>
-              <a class="dropdown-item" href="/results/Premier">Premier</a>
-              <a class="dropdown-item" href="/results/Division-1">Division 1</a>
-              <a class="dropdown-item" href="/results/Division-2">Division 2</a>
-              <a class="dropdown-item" href="/results/Division-3">Division 3</a>
-            </div>
-          </li>
-          <li class="nav-item dropdown">
-            <a class="nav-link dropdown-toggle" id="dropdown01" data-toggle="dropdown" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Messer</a>
-            <div class="dropdown-menu" aria-labelledby="dropdown01">
-              <a class="dropdown-item" href="/messer-rules">Rules</a>
-              <a class="dropdown-item" href="/messer-draw/a-section">A Section</a>
-              <a class="dropdown-item" href="/messer-draw/b-section">B Section</a>
-              <a class="dropdown-item" href="/forms/messer-score-sheet.pdf">Scoresheet</a>
-            </div>
-          </li>
-          <li class="nav-item dropdown">
-            <a class="nav-link dropdown-toggle" id="dropdown01" data-toggle="dropdown" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Tournaments</a>
-            <div class="dropdown-menu" aria-labelledby="dropdown01">
-              <!-- <a class="dropdown-item" href="<%= static_path %>/beta/docs/OpenEntryForm.doc" target="_blank">Open Entry Form</a>
-              <a class="dropdown-item" href="<%= static_path %>/beta/docs/OpenClubEntryForm.doc" target="_blank">Open Club Entry Form</a>
-              <a class="dropdown-item" href="<%= static_path %>/beta/docs/OpenLetter.doc" target="_blank">Open Letter</a> -->
-              <a class="dropdown-item" href="<%= static_path %>/beta/docs/HandicapClubEntryForm.docx" target="_blank">Handicap Club Entry Form</a>
-              <a class="dropdown-item" href="<%= static_path %>/beta/docs/HandicapIndividualEntryForm.docx" target="_blank">Handicap Individual Entry Form</a>
-              <a class="dropdown-item" href="<%= static_path %>/beta/docs/OpenResults2022.xlsx" target="_blank">Open Results</a>
-              <a class="dropdown-item" href="<%= static_path %>/beta/docs/OpenRoundRobinResults2022.docx" target="_blank">Open Round Robins Results</a>
-              <!-- <a class="dropdown-item" href="<%= static_path %>/beta/docs/Handicap-Results-2022.xlsx" target="_blank">Handicap Results</a>
-              <a class="dropdown-item" href="<%= static_path %>/beta/docs/Handicap-Round-Robin-2022.docx" target="_blank">Handicap Round Robins Results</a>-->
-            </div>
-          </li>
-          <li class="nav-item dropdown">
-            <a class="nav-link dropdown-toggle" id="dropdown01" data-toggle="dropdown" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Useful Links</a>
-            <div class="dropdown-menu" aria-labelledby="dropdown01">
-              <a class="dropdown-item" href="/email-scorecard">Enter Result</a>
-              <a class="dropdown-item" href="/notifications">Notifications</a>
-              <a class="dropdown-item" href="/forms/club-registration">Club Registration (blank)</a>
-              <a class="dropdown-item" href="/forms/team-registration.docx">Team Registration (blank)</a>
-              <a class="dropdown-item" href="<%= static_path %>/beta/docs/Scorecard-print.pdf" title="printable scoresheet" target="_blank">Scorecard-print.pdf</a>
-            </div>
-          </li>
-          <li class="nav-item"><a class="nav-link" href="/info/clubs">Clubs</a></li>
-          <li class="nav-item"><a class="nav-link" href="/info/junior-clubs">Juniors</a></li>
-          <li class="nav-item"><a class="nav-link" href="/rules">Rules</a></li>
-          <li class="nav-item dropdown">
-            <a class="nav-link dropdown-toggle" id="dropdown01" data-toggle="dropdown" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">History</a>
-            <div class="dropdown-menu" aria-labelledby="dropdown01">
-              <% (locals.pastSeasons || []).slice(0, 4).forEach(function(s){ %>
-                <div class="dropdown-item d-flex justify-content-between align-items-center">
-                  <span class="me-3"><%= s.label %></span>
-                  <span class="text-nowrap">
-                    <a href="/results/All/<%= s.name %>">Results</a> ·
-                    <a href="/tables/All/<%= s.name %>">Tables</a>
-                  </span>
-                </div>
-              <% }) %>
-              <div class="dropdown-divider"></div>
-              <a class="dropdown-item" href="/history">All seasons &amp; documents &rarr;</a>
-            </div>
-          </li>
-          <li class="nav-item"><a class="nav-link" href="/contact-us">Contact Us</a></li>
-          <li class="nav-item"><a class="nav-link" href="/gallery">Gallery</a></li>
-          <% if(locals.user) { %>
+        <div class="collapse navbar-collapse" id="navbarsExampleDefault">
+          <ul class="navbar-nav me-auto">
             <li class="nav-item dropdown">
-              <a class="nav-link dropdown-toggle" id="dropdown01" data-toggle="dropdown" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Admin</a>
-              <%# -right: this is the last item in the navbar, and a left-aligned menu ran
-                  off the edge of the window, cutting every label short. %>
-              <div class="dropdown-menu dropdown-menu-right dropdown-menu-end" aria-labelledby="dropdown01">
-                <a class="dropdown-item" href="/email-scorecard">Enter Result</a>
-                <a class="dropdown-item" href="/messer-scorecard-beta">Enter Messer Result</a>
-                <a class="dropdown-item" href="/admin/results/All">Results Detail</a>
-                <%
-                  /* The club claim is a club name for an admin, but the literal
-                     string 'All' for a superadmin (see app.js) — who has no one
-                     club. Building these links from it unconditionally gave the
-                     superadmin /manage-players/club-All and
-                     /forms/*-registration/All/prefilled, none of which can resolve;
-                     the registration ones were Sentry NODE-S. A superadmin gets the
-                     blank forms and the club picker instead. */
-                  var navClub = locals.user._json['https://my-app.example.com/club'];
-                  var hasOwnClub = navClub && navClub !== 'All';
-                %>
-                <% if (locals.user._json['https://my-app.example.com/secretary']) { %>
-                  <a class="dropdown-item" href="/club-officers">Club Officers</a>
-                <% } %>
-                <% if (hasOwnClub) { %>
-                  <a class="dropdown-item" href="/manage-players/club-<%= encodeURIComponent(navClub) %>">Team Players</a>
-                  <a class="dropdown-item" href="/forms/team-registration/<%= navClub %>/prefilled.docx" target="_blank">Team Registration Form (prefilled)</a>
-                  <a class="dropdown-item" href="/forms/club-registration/<%= navClub %>/prefilled" target="_blank">Club Registration Form (prefilled)</a>
-                <% } %>
-                <%# No else-branch on purpose: there is nothing to prefill without one
-                    club, and the blank forms are already in Useful Links above, so
-                    repeating them here would just duplicate the menu. A superadmin
-                    reaches a specific club's roster via Team Management below. %>
-                <% 
-                  if(locals.user._json['https://my-app.example.com/messeradmin']) { %>
-                    <a class="dropdown-item" href="/messer-results">Messer Results</a>
-                    <a class="dropdown-item" href="/admin/messer-bracket">Messer Bracket Setup</a>
-                    <a class="dropdown-item" href="/admin/league-events">Messer &amp; Event Dates</a>
-                 <% }
-                %>
-                <%
-                  if(locals.user._json['https://my-app.example.com/role'] == 'superadmin') { %>
-                    <%# Only the weekly pages, then everything else on /admin. This was all
-                        23 tools, and the navbar is fixed-top, so a dropdown longer than
-                        the window cannot be scrolled — the newest items were out of reach
-                        on a laptop. The list and the reasoning are utils/adminTools.js.
-                        The Messer links are not repeated here: a superadmin who is also a
-                        messer admin already has them above, and anyone else finds them on
-                        /admin. %>
-                    <div class="dropdown-divider"></div>
-                    <% adminNavShortlist().forEach(function (tool) { %>
-                      <a class="dropdown-item" href="<%= tool.href %>"><%= tool.label %><% if (tool.href === '/admin/player-requests' && locals.navPendingRequests) { %> <span class="badge badge-warning text-bg-warning"><%= locals.navPendingRequests %></span><% } %></a>
-                    <% }); %>
-                    <a class="dropdown-item font-weight-bold fw-bold" href="/admin">All admin tools&hellip;</a>
-                    <div class="dropdown-divider"></div>
-                 <% }
-                %>
-                <a class="dropdown-item" href="/logout" target="_blank">Logout</a>
+              <a class="nav-link dropdown-toggle" id="dropdown01" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Results</a>
+              <div class="dropdown-menu" aria-labelledby="dropdown01">
+                <a class="dropdown-item" href="/tables/All">Tables</a>
+                <a class="dropdown-item" href="/results/All">All Results</a>
+                <a class="dropdown-item" href="/results/Premier">Premier</a>
+                <a class="dropdown-item" href="/results/Division-1">Division 1</a>
+                <a class="dropdown-item" href="/results/Division-2">Division 2</a>
+                <a class="dropdown-item" href="/results/Division-3">Division 3</a>
               </div>
             </li>
-          <% } else { 
-            %>
-            <li class="nav-item"><a class="nav-link" id="loginLink" href="/login">Log in</a></li>
-          <% } %>
-        </ul>
+            <li class="nav-item dropdown">
+              <a class="nav-link dropdown-toggle" id="dropdown01" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Messer</a>
+              <div class="dropdown-menu" aria-labelledby="dropdown01">
+                <a class="dropdown-item" href="/messer-rules">Rules</a>
+                <a class="dropdown-item" href="/messer-draw/a-section">A Section</a>
+                <a class="dropdown-item" href="/messer-draw/b-section">B Section</a>
+                <a class="dropdown-item" href="/forms/messer-score-sheet.pdf">Scoresheet</a>
+              </div>
+            </li>
+            <li class="nav-item dropdown">
+              <a class="nav-link dropdown-toggle" id="dropdown01" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Tournaments</a>
+              <div class="dropdown-menu" aria-labelledby="dropdown01">
+                <!-- <a class="dropdown-item" href="<%= static_path %>/beta/docs/OpenEntryForm.doc" target="_blank">Open Entry Form</a>
+                <a class="dropdown-item" href="<%= static_path %>/beta/docs/OpenClubEntryForm.doc" target="_blank">Open Club Entry Form</a>
+                <a class="dropdown-item" href="<%= static_path %>/beta/docs/OpenLetter.doc" target="_blank">Open Letter</a> -->
+                <a class="dropdown-item" href="<%= static_path %>/beta/docs/HandicapClubEntryForm.docx" target="_blank">Handicap Club Entry Form</a>
+                <a class="dropdown-item" href="<%= static_path %>/beta/docs/HandicapIndividualEntryForm.docx" target="_blank">Handicap Individual Entry Form</a>
+                <a class="dropdown-item" href="<%= static_path %>/beta/docs/OpenResults2022.xlsx" target="_blank">Open Results</a>
+                <a class="dropdown-item" href="<%= static_path %>/beta/docs/OpenRoundRobinResults2022.docx" target="_blank">Open Round Robins Results</a>
+                <!-- <a class="dropdown-item" href="<%= static_path %>/beta/docs/Handicap-Results-2022.xlsx" target="_blank">Handicap Results</a>
+                <a class="dropdown-item" href="<%= static_path %>/beta/docs/Handicap-Round-Robin-2022.docx" target="_blank">Handicap Round Robins Results</a>-->
+              </div>
+            </li>
+            <li class="nav-item dropdown">
+              <a class="nav-link dropdown-toggle" id="dropdown01" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Useful Links</a>
+              <div class="dropdown-menu" aria-labelledby="dropdown01">
+                <a class="dropdown-item" href="/email-scorecard">Enter Result</a>
+                <a class="dropdown-item" href="/notifications">Notifications</a>
+                <a class="dropdown-item" href="/forms/club-registration">Club Registration (blank)</a>
+                <a class="dropdown-item" href="/forms/team-registration.docx">Team Registration (blank)</a>
+                <a class="dropdown-item" href="<%= static_path %>/beta/docs/Scorecard-print.pdf" title="printable scoresheet" target="_blank">Scorecard-print.pdf</a>
+              </div>
+            </li>
+            <li class="nav-item"><a class="nav-link" href="/info/clubs">Clubs</a></li>
+            <li class="nav-item"><a class="nav-link" href="/info/junior-clubs">Juniors</a></li>
+            <li class="nav-item"><a class="nav-link" href="/rules">Rules</a></li>
+            <li class="nav-item dropdown">
+              <a class="nav-link dropdown-toggle" id="dropdown01" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">History</a>
+              <div class="dropdown-menu" aria-labelledby="dropdown01">
+                <% (locals.pastSeasons || []).slice(0, 4).forEach(function(s){ %>
+                  <div class="dropdown-item d-flex justify-content-between align-items-center">
+                    <span class="me-3"><%= s.label %></span>
+                    <span class="text-nowrap">
+                      <a href="/results/All/<%= s.name %>">Results</a> ·
+                      <a href="/tables/All/<%= s.name %>">Tables</a>
+                    </span>
+                  </div>
+                <% }) %>
+                <div class="dropdown-divider"></div>
+                <a class="dropdown-item" href="/history">All seasons &amp; documents &rarr;</a>
+              </div>
+            </li>
+            <li class="nav-item"><a class="nav-link" href="/contact-us">Contact Us</a></li>
+            <li class="nav-item"><a class="nav-link" href="/gallery">Gallery</a></li>
+            <% if(locals.user) { %>
+              <li class="nav-item dropdown">
+                <a class="nav-link dropdown-toggle" id="dropdown01" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Admin</a>
+                <%# -right: this is the last item in the navbar, and a left-aligned menu ran
+                    off the edge of the window, cutting every label short. %>
+                <div class="dropdown-menu dropdown-menu-end" aria-labelledby="dropdown01">
+                  <a class="dropdown-item" href="/email-scorecard">Enter Result</a>
+                  <a class="dropdown-item" href="/messer-scorecard-beta">Enter Messer Result</a>
+                  <a class="dropdown-item" href="/admin/results/All">Results Detail</a>
+                  <%
+                    /* The club claim is a club name for an admin, but the literal
+                       string 'All' for a superadmin (see app.js) — who has no one
+                       club. Building these links from it unconditionally gave the
+                       superadmin /manage-players/club-All and
+                       /forms/*-registration/All/prefilled, none of which can resolve;
+                       the registration ones were Sentry NODE-S. A superadmin gets the
+                       blank forms and the club picker instead. */
+                    var navClub = locals.user._json['https://my-app.example.com/club'];
+                    var hasOwnClub = navClub && navClub !== 'All';
+                  %>
+                  <% if (locals.user._json['https://my-app.example.com/secretary']) { %>
+                    <a class="dropdown-item" href="/club-officers">Club Officers</a>
+                  <% } %>
+                  <% if (hasOwnClub) { %>
+                    <a class="dropdown-item" href="/manage-players/club-<%= encodeURIComponent(navClub) %>">Team Players</a>
+                    <a class="dropdown-item" href="/forms/team-registration/<%= navClub %>/prefilled.docx" target="_blank">Team Registration Form (prefilled)</a>
+                    <a class="dropdown-item" href="/forms/club-registration/<%= navClub %>/prefilled" target="_blank">Club Registration Form (prefilled)</a>
+                  <% } %>
+                  <%# No else-branch on purpose: there is nothing to prefill without one
+                      club, and the blank forms are already in Useful Links above, so
+                      repeating them here would just duplicate the menu. A superadmin
+                      reaches a specific club's roster via Team Management below. %>
+                  <% 
+                    if(locals.user._json['https://my-app.example.com/messeradmin']) { %>
+                      <a class="dropdown-item" href="/messer-results">Messer Results</a>
+                      <a class="dropdown-item" href="/admin/messer-bracket">Messer Bracket Setup</a>
+                      <a class="dropdown-item" href="/admin/league-events">Messer &amp; Event Dates</a>
+                   <% }
+                  %>
+                  <%
+                    if(locals.user._json['https://my-app.example.com/role'] == 'superadmin') { %>
+                      <%# Only the weekly pages, then everything else on /admin. This was all
+                          23 tools, and the navbar is fixed-top, so a dropdown longer than
+                          the window cannot be scrolled — the newest items were out of reach
+                          on a laptop. The list and the reasoning are utils/adminTools.js.
+                          The Messer links are not repeated here: a superadmin who is also a
+                          messer admin already has them above, and anyone else finds them on
+                          /admin. %>
+                      <div class="dropdown-divider"></div>
+                      <% adminNavShortlist().forEach(function (tool) { %>
+                        <a class="dropdown-item" href="<%= tool.href %>"><%= tool.label %><% if (tool.href === '/admin/player-requests' && locals.navPendingRequests) { %> <span class="badge text-bg-warning"><%= locals.navPendingRequests %></span><% } %></a>
+                      <% }); %>
+                      <a class="dropdown-item fw-bold" href="/admin">All admin tools&hellip;</a>
+                      <div class="dropdown-divider"></div>
+                   <% }
+                  %>
+                  <a class="dropdown-item" href="/logout" target="_blank">Logout</a>
+                </div>
+              </li>
+            <% } else { 
+              %>
+              <li class="nav-item"><a class="nav-link" id="loginLink" href="/login">Log in</a></li>
+            <% } %>
+          </ul>
+        </div>
       </div>
     </nav>
 

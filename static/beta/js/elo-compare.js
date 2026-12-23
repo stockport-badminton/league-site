@@ -92,14 +92,14 @@
     container.innerHTML = '';
     selectedPlayers.forEach(function(p, i) {
       var badge = document.createElement('div');
-      badge.className = 'badge badge-pill rounded-pill d-flex align-items-center justify-content-between mb-1 px-2 py-1';
+      badge.className = 'badge rounded-pill d-flex align-items-center justify-content-between mb-1 px-2 py-1';
       badge.style.backgroundColor = colorFor(i);
       badge.style.color = '#fff';
       badge.style.fontSize = '0.8rem';
       badge.style.whiteSpace = 'normal';
       badge.style.wordBreak = 'break-word';
-      badge.innerHTML = '<span>' + p.name + '</span><button type="button" class="close ml-1 ms-1" style="color:#fff;font-size:0.9rem;line-height:1;" data-id="' + p.id + '">&times;</button>';
-      badge.querySelector('.close').addEventListener('click', function(e){
+      badge.innerHTML = '<span>' + p.name + '</span><button type="button" class="btn-close btn-close-white ms-1" style="font-size:0.6rem;" data-id="' + p.id + '" aria-label="Remove"></button>';
+      badge.querySelector('.btn-close').addEventListener('click', function(e){
         removePlayer(parseInt(e.target.getAttribute('data-id'), 10));
       });
       container.appendChild(badge);

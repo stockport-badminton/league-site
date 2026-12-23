@@ -23,7 +23,7 @@
     <% [['a', 'Should be higher'], ['b', 'Should be lower']].forEach(function([key, label], i){ %>
     <div class="col-md-4 mb-2">
       <label for="pick-<%= key %>" class="small mb-0"><%= label %></label>
-      <select class="form-control form-control-sm" id="pick-<%= key %>" name="<%= key %>">
+      <select class="form-select form-select-sm" id="pick-<%= key %>" name="<%= key %>">
         <option value="">Choose a player</option>
         <% picker.forEach(function(t){ if (!t.players.length) return; %>
         <optgroup label="<%= t.team %>">
@@ -35,7 +35,7 @@
     <% }) %>
     <div class="col-md-2 mb-2">
       <label for="pick-seasons" class="small mb-0">Results from</label>
-      <select class="form-control form-control-sm" id="pick-seasons" name="seasons">
+      <select class="form-select form-select-sm" id="pick-seasons" name="seasons">
         <% Object.entries(windows).forEach(function([k, label]){ %><option value="<%= k %>"<%= k === window ? ' selected' : '' %>><%= label %></option><% }) %>
       </select>
     </div>
@@ -70,7 +70,7 @@
   <ul class="list-unstyled">
   <% c.findings.forEach(function(f){ const [badge, label] = FAVOURS[f.favours]; %>
     <li class="mb-2" data-finding="<%= f.key %>" data-favours="<%= f.favours %>">
-      <span class="badge badge-<%= badge %> text-bg-<%= badge %>"><%= label %></span> <strong><%= f.title %>.</strong> <%= f.text %>
+      <span class="badge text-bg-<%= badge %>"><%= label %></span> <strong><%= f.title %>.</strong> <%= f.text %>
     </li>
   <% }) %>
   </ul>
@@ -93,7 +93,7 @@
       <tr><td><a href="/scorecard/fixture/<%= n.fixture %>"><%= n.date %></a></td><td><%= n.team %> v <%= n.opponent %></td>
         <td class="ts-num"><%= cell(n.a) %></td><td class="ts-num"><%= cell(n.b) %></td></tr>
     <% }) %>
-      <tr class="font-weight-bold fw-bold"><td colspan="2">All</td><td class="ts-num"><%= cell(c.nightTotal.a) %></td><td class="ts-num"><%= cell(c.nightTotal.b) %></td></tr>
+      <tr class="fw-bold"><td colspan="2">All</td><td class="ts-num"><%= cell(c.nightTotal.a) %></td><td class="ts-num"><%= cell(c.nightTotal.b) %></td></tr>
     </tbody>
   </table></div>
   <% } %>

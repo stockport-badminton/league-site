@@ -148,7 +148,7 @@ const OBSERVED = {
   'default-src': ["'self'"],
 
   'script-src': [
-    // jQuery, Popper, Bootstrap and Font Awesome are served from /scripts (a static
+    // jQuery and Bootstrap (its bundle carries Popper) are served from /scripts (a static
     // mount over node_modules), and roster-edit.js from /static — all same-origin.
     "'self'",
 

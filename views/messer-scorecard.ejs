@@ -31,7 +31,7 @@
       <div class="sbl-hero">
         <% if (hasErrors) { %>
             <p>Looks like something went wrong</p>
-            <p><a class="btn btn-lg btn-danger"  data-toggle="modal" data-bs-toggle="modal" href="#signupModal">Fix Errors</a></p>
+            <p><a class="btn btn-lg btn-danger" data-bs-toggle="modal" href="#signupModal">Fix Errors</a></p>
             <p><% errors.forEach(function(errorRow){ %>
                 <%= errorRow.msg %><br />
             <% }) %></p>
@@ -58,7 +58,7 @@
         <% if (hasResult && !hasErrors) { %>
         <p>Welcome to results entry. If you have any problems email the results secretary, it's more likely to be something broken than something you did wrong.<br />
         Don't worry - you can't break the website entering results!</p>
-        <p><a class="btn btn-lg btn-success"  data-toggle="modal" data-bs-toggle="modal" href="#signupModal">Enter Result</a></p>
+        <p><a class="btn btn-lg btn-success" data-bs-toggle="modal" href="#signupModal">Enter Result</a></p>
         <% } %>
       </div>
 
@@ -69,7 +69,7 @@
          <form id="signupForm" role="form" action="/messer-scorecard-beta" method="post">
            <div class="modal-content">
              <div class="modal-header">
-               <button type="button" class="close" data-dismiss="modal" data-bs-dismiss="modal" aria-hidden="true">&times;</button>
+               <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                <h4 class="modal-title step-1" data-step="1">Fixture</h4>
                <h4 class="modal-title step-2" data-step="2">Home Team</h4>
                <h4 class="modal-title step-3" data-step="3">Away Team</h4>
@@ -92,7 +92,7 @@
                    <div class="col-md-6">
                      <div class="form-group">
                        <label for="section">Section</label>
-                       <select class="form-control" name="section" id="section" placeholder="Section">
+                       <select class="form-select" name="section" id="section" placeholder="Section">
                          <option disabled <% if (typeof data === "undefined" || !data.section) { %>selected<% } %>>Choose Section</option>
                          <option value="A" <% if (typeof data !== "undefined" && data.section === "A") { %>selected<% } %>>A</option>
                          <option value="B" <% if (typeof data !== "undefined" && data.section === "B") { %>selected<% } %>>B</option>
@@ -108,7 +108,7 @@
                  </div>
                  <div class="form-group">
                    <label for="homeTeam">Home Team</label>
-                   <select class="form-control" id="homeTeam" name="homeTeam" placeholder="Home Team">
+                   <select class="form-select" id="homeTeam" name="homeTeam" placeholder="Home Team">
                      <option disabled <% if (typeof data === "undefined" || !data.homeTeam) { %>selected<% } %>>Select a team</option>
                      <% if (typeof scorecard !== 'undefined' && scorecard.homeTeamRows) { %>
                        <% scorecard.homeTeamRows.forEach(function(row) { %>
@@ -119,7 +119,7 @@
                  </div>
                  <div class="form-group">
                    <label for="awayTeam">Away Team</label>
-                   <select class="form-control" id="awayTeam" name="awayTeam" placeholder="Away Team">
+                   <select class="form-select" id="awayTeam" name="awayTeam" placeholder="Away Team">
                      <option disabled <% if (typeof data === "undefined" || !data.awayTeam) { %>selected<% } %>>Select a team</option>
                      <% if (typeof scorecard !== 'undefined' && scorecard.awayTeamRows) { %>
                        <% scorecard.awayTeamRows.forEach(function(row) { %>
@@ -135,7 +135,7 @@
                    <div class="col-md-6">
                      <div class="form-group step-2">
                        <label for="homeMan1">Man 1</label>
-                       <select class="form-control" id="homeMan1" name="homeMan1" placeholder="Home Man 1">
+                       <select class="form-select" id="homeMan1" name="homeMan1" placeholder="Home Man 1">
                          <option disabled <% if (typeof data === 'undefined' || !data.homeMan1) { %>selected<% } %>>Select a player</option>
                          <% if (typeof scorecard !== 'undefined' && scorecard.homeMenRows) { %>
                            <% scorecard.homeMenRows.forEach(function(row) { %>
@@ -146,7 +146,7 @@
                      </div>
                      <div class="form-group step-2">
                        <label for="homeMan2">Man 2</label>
-                       <select class="form-control" id="homeMan2" name="homeMan2" placeholder="Home Man 2">
+                       <select class="form-select" id="homeMan2" name="homeMan2" placeholder="Home Man 2">
                          <option disabled <% if (typeof data === "undefined" || !data.homeMan2) { %>selected<% } %>>Select a player</option>
                          <% if (typeof scorecard !== "undefined" && scorecard.homeMenRows) { %>
                            <% scorecard.homeMenRows.forEach(function(row) { %>
@@ -157,7 +157,7 @@
                      </div>
                      <div class="form-group step-2">
                        <label for="homeMan3">Man 3</label>
-                       <select class="form-control" id="homeMan3" name="homeMan3" placeholder="Home Man 3">
+                       <select class="form-select" id="homeMan3" name="homeMan3" placeholder="Home Man 3">
                          <option disabled <% if (typeof data === "undefined" || !data.homeMan3) { %>selected<% } %>>Select a player</option>
                          <% if (typeof scorecard !== "undefined" && scorecard.homeMenRows) { %>
                            <% scorecard.homeMenRows.forEach(function(row) { %>
@@ -170,7 +170,7 @@
                    <div class="col-md-6">
                      <div class="form-group step-2">
                        <label for="homeLady1">Lady 1</label>
-                       <select class="form-control" id="homeLady1" name="homeLady1" placeholder="Home Lady">
+                       <select class="form-select" id="homeLady1" name="homeLady1" placeholder="Home Lady">
                          <option disabled <% if (typeof data === "undefined" || !data.homeLady1) { %>selected<% } %>>Select a player</option>
                          <% if (typeof scorecard !== "undefined" && scorecard.homeLadiesRows) { %>
                            <% scorecard.homeLadiesRows.forEach(function(row) { %>
@@ -181,7 +181,7 @@
                      </div>
                      <div class="form-group step-2">
                        <label for="homeLady2">Lady 2</label>
-                       <select class="form-control" id="homeLady2" name="homeLady2" placeholder="Home Lady">
+                       <select class="form-select" id="homeLady2" name="homeLady2" placeholder="Home Lady">
                          <option disabled <% if (typeof data === "undefined" || !data.homeLady2) { %>selected<% } %>>Select a player</option>
                          <% if (typeof scorecard !== "undefined" && scorecard.homeLadiesRows) { %>
                            <% scorecard.homeLadiesRows.forEach(function(row) { %>
@@ -192,7 +192,7 @@
                      </div>
                      <div class="form-group step-2">
                        <label for="homeLady3">Lady 3</label>
-                       <select class="form-control" id="homeLady3" name="homeLady3" placeholder="Home Lady">
+                       <select class="form-select" id="homeLady3" name="homeLady3" placeholder="Home Lady">
                          <option disabled <% if (typeof data === "undefined" || !data.homeLady3) { %>selected<% } %>>Select a player</option>
                          <% if (typeof scorecard !== "undefined" && scorecard.homeLadiesRows) { %>
                            <% scorecard.homeLadiesRows.forEach(function(row) { %>
@@ -211,7 +211,7 @@
                    <div class="col-md-6">
                      <div class="form-group step-3">
                        <label for="awayMan1">Man 1</label>
-                       <select class="form-control" id="awayMan1" name="awayMan1" placeholder="Away Man">
+                       <select class="form-select" id="awayMan1" name="awayMan1" placeholder="Away Man">
                          <option disabled <% if (typeof data === "undefined" || !data.awayMan1) { %>selected<% } %>>Select a player</option>
                          <% if (typeof scorecard !== "undefined" && scorecard.awayMenRows) { %>
                            <% scorecard.awayMenRows.forEach(function(row) { %>
@@ -222,7 +222,7 @@
                      </div>
                      <div class="form-group step-3">
                        <label for="awayMan2">Man 2</label>
-                       <select class="form-control" id="awayMan2" name="awayMan2" placeholder="Away Man">
+                       <select class="form-select" id="awayMan2" name="awayMan2" placeholder="Away Man">
                          <option disabled <% if (typeof data === "undefined" || !data.awayMan2) { %>selected<% } %>>Select a player</option>
                          <% if (typeof scorecard !== "undefined" && scorecard.awayMenRows) { %>
                            <% scorecard.awayMenRows.forEach(function(row) { %>
@@ -233,7 +233,7 @@
                      </div>
                      <div class="form-group step-3">
                        <label for="awayMan3">Man 3</label>
-                       <select class="form-control" id="awayMan3" name="awayMan3" placeholder="Away Man">
+                       <select class="form-select" id="awayMan3" name="awayMan3" placeholder="Away Man">
                          <option disabled <% if (typeof data === "undefined" || !data.awayMan3) { %>selected<% } %>>Select a player</option>
                          <% if (typeof scorecard !== "undefined" && scorecard.awayMenRows) { %>
                            <% scorecard.awayMenRows.forEach(function(row) { %>
@@ -246,7 +246,7 @@
                    <div class="col-md-6">
                      <div class="form-group step-3">
                        <label for="awayLady1">Lady 1</label>
-                       <select class="form-control" id="awayLady1" name="awayLady1" placeholder="Away Lady">
+                       <select class="form-select" id="awayLady1" name="awayLady1" placeholder="Away Lady">
                          <option disabled <% if (typeof data === "undefined" || !data.awayLady1) { %>selected<% } %>>Select a player</option>
                          <% if (typeof scorecard !== "undefined" && scorecard.awayLadiesRows) { %>
                            <% scorecard.awayLadiesRows.forEach(function(row) { %>
@@ -257,7 +257,7 @@
                      </div>
                      <div class="form-group step-3">
                        <label for="awayLady2">Lady 2</label>
-                       <select class="form-control" id="awayLady2" name="awayLady2" placeholder="Away Lady">
+                       <select class="form-select" id="awayLady2" name="awayLady2" placeholder="Away Lady">
                          <option disabled <% if (typeof data === "undefined" || !data.awayLady2) { %>selected<% } %>>Select a player</option>
                          <% if (typeof scorecard !== "undefined" && scorecard.awayLadiesRows) { %>
                            <% scorecard.awayLadiesRows.forEach(function(row) { %>
@@ -268,7 +268,7 @@
                      </div>
                      <div class="form-group step-3">
                        <label for="awayLady3">Lady 3</label>
-                       <select class="form-control" id="awayLady3" name="awayLady3" placeholder="Away Lady">
+                       <select class="form-select" id="awayLady3" name="awayLady3" placeholder="Away Lady">
                          <option disabled <% if (typeof data === "undefined" || !data.awayLady3) { %>selected<% } %>>Select a player</option>
                          <% if (typeof scorecard !== "undefined" && scorecard.awayLadiesRows) { %>
                            <% scorecard.awayLadiesRows.forEach(function(row) { %>
@@ -285,16 +285,16 @@
 
                  <div class="form-group step-4 FirstMens">
                    <label for="homeFirstMens">Home 1st Mens</label>
-                   <select class="form-control playerInput" id="FirstMenshomeMan1" data-player-type="homeMan1" name="FirstMenshomeMan1" placeholder="Home Man 1">
+                   <select class="form-select playerInput" id="FirstMenshomeMan1" data-player-type="homeMan1" name="FirstMenshomeMan1" placeholder="Home Man 1">
                    </select>
-                   <select class="form-control playerInput" id="FirstMenshomeMan2" data-player-type="homeMan2" name="FirstMenshomeMan2" placeholder="Home Man 2">
+                   <select class="form-select playerInput" id="FirstMenshomeMan2" data-player-type="homeMan2" name="FirstMenshomeMan2" placeholder="Home Man 2">
                    </select>
                  </div>
                  <div class="form-group step-4 FirstMens">
                    <label for="awayFirstMens">Away 1st Mens</label>
-                   <select class="form-control playerInput" id="FirstMensawayMan1" data-player-type="awayMan1" name="FirstMensawayMan1" placeholder="Away Man 1">
+                   <select class="form-select playerInput" id="FirstMensawayMan1" data-player-type="awayMan1" name="FirstMensawayMan1" placeholder="Away Man 1">
                    </select>
-                   <select class="form-control playerInput" id="FirstMensawayMan2" data-player-type="awayMan2" name="FirstMensawayMan2" placeholder="Away Man 2">
+                   <select class="form-select playerInput" id="FirstMensawayMan2" data-player-type="awayMan2" name="FirstMensawayMan2" placeholder="Away Man 2">
                    </select>
                  </div>
                  <div class="form-row">
@@ -315,16 +315,16 @@
 
                  <div class="form-group step-5 FirstLadies">
                    <label for="homeFirstLadies">Home 1st Ladies</label>
-                   <select class="form-control playerInput" id="FirstLadieshomeLady1" data-player-type="homeLady1" name="FirstLadieshomeLady1" placeholder="Home Lady 1">
+                   <select class="form-select playerInput" id="FirstLadieshomeLady1" data-player-type="homeLady1" name="FirstLadieshomeLady1" placeholder="Home Lady 1">
                    </select>
-                   <select class="form-control playerInput" id="FirstLadieshomeLady2" data-player-type="homeLady2" name="FirstLadieshomeLady2" placeholder="Home Lady 2">
+                   <select class="form-select playerInput" id="FirstLadieshomeLady2" data-player-type="homeLady2" name="FirstLadieshomeLady2" placeholder="Home Lady 2">
                    </select>
                  </div>
                  <div class="form-group step-5 FirstLadies">
                    <label for="awayFirstLadies">Away 1st Ladies</label>
-                   <select class="form-control playerInput" id="FirstLadiesawayLady1" data-player-type="awayLady1" name="FirstLadiesawayLady1" placeholder="Away Lady 1">
+                   <select class="form-select playerInput" id="FirstLadiesawayLady1" data-player-type="awayLady1" name="FirstLadiesawayLady1" placeholder="Away Lady 1">
                    </select>
-                   <select class="form-control playerInput" id="FirstLadiesawayLady2" data-player-type="awayLady2" name="FirstLadiesawayLady2" placeholder="Away Lady 2">
+                   <select class="form-select playerInput" id="FirstLadiesawayLady2" data-player-type="awayLady2" name="FirstLadiesawayLady2" placeholder="Away Lady 2">
                    </select>
                  </div>
                  <div class="form-row">
@@ -345,16 +345,16 @@
 
                  <div class="form-group step-6 SecondMens">
                    <label for="homeFirstMens">Home 2nd Mens</label>
-                   <select class="form-control playerInput" id="SecondMenshomeMan1" data-player-type="homeMan1" name="SecondMenshomeMan1" placeholder="Home Man 1">
+                   <select class="form-select playerInput" id="SecondMenshomeMan1" data-player-type="homeMan1" name="SecondMenshomeMan1" placeholder="Home Man 1">
                    </select>
-                   <select class="form-control playerInput" id="SecondMenshomeMan3" data-player-type="homeMan3" name="SecondMenshomeMan3" placeholder="Home Man 3">
+                   <select class="form-select playerInput" id="SecondMenshomeMan3" data-player-type="homeMan3" name="SecondMenshomeMan3" placeholder="Home Man 3">
                    </select>
                  </div>
                  <div class="form-group step-6 SecondMens">
                    <label for="awayFirstMens">Away 2nd Mens</label>
-                   <select class="form-control playerInput" id="SecondMensawayMan1" data-player-type="awayMan1" name="SecondMensawayMan1" placeholder="Away Man 1">
+                   <select class="form-select playerInput" id="SecondMensawayMan1" data-player-type="awayMan1" name="SecondMensawayMan1" placeholder="Away Man 1">
                    </select>
-                   <select class="form-control playerInput" id="SecondMensawayMan3" data-player-type="awayMan3" name="SecondMensawayMan3" placeholder="Away Man 3">
+                   <select class="form-select playerInput" id="SecondMensawayMan3" data-player-type="awayMan3" name="SecondMensawayMan3" placeholder="Away Man 3">
                    </select>
                  </div>
                  <div class="form-row">
@@ -387,16 +387,16 @@
 
                  <div class="form-group step-7 SecondLadies">
                    <label for="homeFirstLadies">Home 2nd Ladies</label>
-                   <select class="form-control playerInput" id="SecondLadieshomeLady1" data-player-type="homeLady1" name="SecondLadieshomeLady1" placeholder="Home Lady 1">
+                   <select class="form-select playerInput" id="SecondLadieshomeLady1" data-player-type="homeLady1" name="SecondLadieshomeLady1" placeholder="Home Lady 1">
                    </select>
-                   <select class="form-control playerInput" id="SecondLadieshomeLady3" data-player-type="homeLady3" name="SecondLadieshomeLady3" placeholder="Home Lady 3">
+                   <select class="form-select playerInput" id="SecondLadieshomeLady3" data-player-type="homeLady3" name="SecondLadieshomeLady3" placeholder="Home Lady 3">
                    </select>
                  </div>
                  <div class="form-group step-7 SecondLadies">
                    <label for="awayFirstLadies">Away 2nd Ladies</label>
-                   <select class="form-control playerInput" id="SecondLadiesawayLady1" data-player-type="awayLady1" name="SecondLadiesawayLady1" placeholder="Away Lady 1">
+                   <select class="form-select playerInput" id="SecondLadiesawayLady1" data-player-type="awayLady1" name="SecondLadiesawayLady1" placeholder="Away Lady 1">
                    </select>
-                   <select class="form-control playerInput" id="SecondLadiesawayLady3" data-player-type="awayLady3" name="SecondLadiesawayLady3" placeholder="Away Lady 3">
+                   <select class="form-select playerInput" id="SecondLadiesawayLady3" data-player-type="awayLady3" name="SecondLadiesawayLady3" placeholder="Away Lady 3">
                    </select>
                  </div>
                  <div class="form-row">
@@ -421,16 +421,16 @@
 
                  <div class="form-group step-8 ThirdMens">
                    <label for="homeFirstMens">Home 3rd Mens</label>
-                   <select class="form-control playerInput" id="ThirdMenshomeMan2" data-player-type="homeMan2" name="ThirdMenshomeMan2" placeholder="Home Man 2">
+                   <select class="form-select playerInput" id="ThirdMenshomeMan2" data-player-type="homeMan2" name="ThirdMenshomeMan2" placeholder="Home Man 2">
                    </select>
-                   <select class="form-control playerInput" id="ThirdMenshomeMan3" data-player-type="homeMan3" name="ThirdMenshomeMan3" placeholder="Home Man 3">
+                   <select class="form-select playerInput" id="ThirdMenshomeMan3" data-player-type="homeMan3" name="ThirdMenshomeMan3" placeholder="Home Man 3">
                    </select>
                  </div>
                  <div class="form-group step-8 ThirdMens">
                    <label for="awayFirstMens">Away 3rd Mens</label>
-                   <select class="form-control playerInput" id="ThirdMensawayMan2" data-player-type="awayMan2" name="ThirdMensawayMan2" placeholder="Away Man 2">
+                   <select class="form-select playerInput" id="ThirdMensawayMan2" data-player-type="awayMan2" name="ThirdMensawayMan2" placeholder="Away Man 2">
                    </select>
-                   <select class="form-control playerInput" id="ThirdMensawayMan3" data-player-type="awayMan3" name="ThirdMensawayMan3" placeholder="Away Man 3">
+                   <select class="form-select playerInput" id="ThirdMensawayMan3" data-player-type="awayMan3" name="ThirdMensawayMan3" placeholder="Away Man 3">
                    </select>
                  </div>
                  <div class="form-row">
@@ -455,16 +455,16 @@
 
                  <div class="form-group step-9 ThirdLadies">
                    <label for="homeFirstLadies">Home 3rd Ladies</label>
-                   <select class="form-control playerInput" id="ThirdLadieshomeLady2" data-player-type="homeLady2" name="ThirdLadieshomeLady2" placeholder="Home Lady 2">
+                   <select class="form-select playerInput" id="ThirdLadieshomeLady2" data-player-type="homeLady2" name="ThirdLadieshomeLady2" placeholder="Home Lady 2">
                    </select>
-                   <select class="form-control playerInput" id="ThirdLadieshomeLady3" data-player-type="homeLady3" name="ThirdLadieshomeLady3" placeholder="Home Lady 3">
+                   <select class="form-select playerInput" id="ThirdLadieshomeLady3" data-player-type="homeLady3" name="ThirdLadieshomeLady3" placeholder="Home Lady 3">
                    </select>
                  </div>
                  <div class="form-group step-9 ThirdLadies">
                    <label for="awayFirstLadies">Away 3rd Ladies</label>
-                   <select class="form-control playerInput" id="ThirdLadiesawayLady2" data-player-type="awayLady2" name="ThirdLadiesawayLady2" placeholder="Away Lady 2">
+                   <select class="form-select playerInput" id="ThirdLadiesawayLady2" data-player-type="awayLady2" name="ThirdLadiesawayLady2" placeholder="Away Lady 2">
                    </select>
-                   <select class="form-control playerInput" id="ThirdLadiesawayLady3" data-player-type="awayLady3" name="ThirdLadiesawayLady3" placeholder="Away Lady 3">
+                   <select class="form-select playerInput" id="ThirdLadiesawayLady3" data-player-type="awayLady3" name="ThirdLadiesawayLady3" placeholder="Away Lady 3">
                    </select>
                  </div>
                  <div class="form-row">
@@ -489,16 +489,16 @@
 
                  <div class="form-group step-10 FirstMixed">
                    <label for="homeFirstMens">Home 1st Mixed</label>
-                   <select class="form-control playerInput" id="FirstMixedhomeMan1" data-player-type="homeMan1" name="FirstMixedhomeMan1" placeholder="Home Man 1">
+                   <select class="form-select playerInput" id="FirstMixedhomeMan1" data-player-type="homeMan1" name="FirstMixedhomeMan1" placeholder="Home Man 1">
                    </select>
-                   <select class="form-control playerInput" id="FirstMixedhomeLady1" data-player-type="homeLady1" name="FirstMixedhomeLady1" placeholder="Home Lady 1">
+                   <select class="form-select playerInput" id="FirstMixedhomeLady1" data-player-type="homeLady1" name="FirstMixedhomeLady1" placeholder="Home Lady 1">
                    </select>
                  </div>
                  <div class="form-group step-10 FirstMixed">
                    <label for="awayFirstMens">Away 1st Mixed</label>
-                   <select class="form-control playerInput" id="FirstMixedawayMan1" data-player-type="awayMan1" name="FirstMixedawayMan1" placeholder="Away Man 1">
+                   <select class="form-select playerInput" id="FirstMixedawayMan1" data-player-type="awayMan1" name="FirstMixedawayMan1" placeholder="Away Man 1">
                    </select>
-                   <select class="form-control playerInput" id="FirstMixedawayLady1" data-player-type="awayLady1" name="FirstMixedawayLady1" placeholder="Away Lady 1">
+                   <select class="form-select playerInput" id="FirstMixedawayLady1" data-player-type="awayLady1" name="FirstMixedawayLady1" placeholder="Away Lady 1">
                    </select>
                  </div>
                  <div class="form-row">
@@ -516,16 +516,16 @@
 
                  <div class="form-group step-11 SecondMixed">
                    <label for="homeSecondMens">Home 2nd Mixed</label>
-                   <select class="form-control playerInput" id="SecondMixedhomeMan2" data-player-type="homeMan2" name="SecondMixedhomeMan2" placeholder="Home Man 2">
+                   <select class="form-select playerInput" id="SecondMixedhomeMan2" data-player-type="homeMan2" name="SecondMixedhomeMan2" placeholder="Home Man 2">
                    </select>
-                   <select class="form-control playerInput" id="SecondMixedhomeLady2" data-player-type="homeLady2" name="SecondMixedhomeLady2" placeholder="Home Lady 2">
+                   <select class="form-select playerInput" id="SecondMixedhomeLady2" data-player-type="homeLady2" name="SecondMixedhomeLady2" placeholder="Home Lady 2">
                    </select>
                  </div>
                  <div class="form-group step-11 SecondMixed">
                    <label for="awaySecondMens">Away 2nd Mixed</label>
-                   <select class="form-control playerInput" id="SecondMixedawayMan2" data-player-type="awayMan2" name="SecondMixedawayMan2" placeholder="Away Man 2">
+                   <select class="form-select playerInput" id="SecondMixedawayMan2" data-player-type="awayMan2" name="SecondMixedawayMan2" placeholder="Away Man 2">
                    </select>
-                   <select class="form-control playerInput" id="SecondMixedawayLady2" data-player-type="awayLady2" name="SecondMixedawayLady2" placeholder="Away Lady 2">
+                   <select class="form-select playerInput" id="SecondMixedawayLady2" data-player-type="awayLady2" name="SecondMixedawayLady2" placeholder="Away Lady 2">
                    </select>
                  </div>
                  <div class="form-row">
@@ -543,16 +543,16 @@
 
                  <div class="form-group step-12 ThirdMixed">
                    <label for="homeFirstMens">Home 3rd Mixed</label>
-                   <select class="form-control playerInput" id="ThirdMixedhomeMan3" data-player-type="homeMan3" name="ThirdMixedhomeMan3" placeholder="Home Man 3">
+                   <select class="form-select playerInput" id="ThirdMixedhomeMan3" data-player-type="homeMan3" name="ThirdMixedhomeMan3" placeholder="Home Man 3">
                    </select>
-                   <select class="form-control playerInput" id="ThirdMixedhomeLady3" data-player-type="homeLady3" name="ThirdMixedhomeLady3" placeholder="Home Lady 3">
+                   <select class="form-select playerInput" id="ThirdMixedhomeLady3" data-player-type="homeLady3" name="ThirdMixedhomeLady3" placeholder="Home Lady 3">
                    </select>
                  </div>
                  <div class="form-group step-12 ThirdMixed">
                    <label for="awayThirdMixed">Away 3rd Mixed</label>
-                   <select class="form-control playerInput" id="ThirdMixedawayMan3" data-player-type="awayMan3" name="ThirdMixedawayMan3" placeholder="Away Man 3">
+                   <select class="form-select playerInput" id="ThirdMixedawayMan3" data-player-type="awayMan3" name="ThirdMixedawayMan3" placeholder="Away Man 3">
                    </select>
-                   <select class="form-control playerInput" id="ThirdMixedawayLady3" data-player-type="awayLady3" name="ThirdMixedawayLady3" placeholder="Away Lady 3">
+                   <select class="form-select playerInput" id="ThirdMixedawayLady3" data-player-type="awayLady3" name="ThirdMixedawayLady3" placeholder="Away Lady 3">
                    </select>
                  </div>
                  <div class="form-row">
