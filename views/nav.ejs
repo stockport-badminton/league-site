@@ -1,8 +1,11 @@
-    <nav class="navbar navbar-expand-md navbar-dark bg-dark fixed-top">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark fixed-top">
       <div class="container-fluid">
+        <%# The full name only from 1400px, and the phone menu below 992px: in between, the
+            name and the menu items did not fit on one line and the bar wrapped to 80px over a
+            page that leaves room for 56px (e2e/navbar-height.spec.js). %>
         <a class="navbar-brand" href="/">
-          <span class="d-lg-block d-none">Stockport &amp; District Badminton League</span>
-          <span class="d-block d-lg-none">SDBL</span>
+          <span class="d-xxl-block d-none">Stockport &amp; District Badminton League</span>
+          <span class="d-block d-xxl-none">SDBL</span>
         </a>
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarsExampleDefault" aria-controls="navbarsExampleDefault" aria-expanded="false" aria-label="Toggle navigation">
           <span class="navbar-toggler-icon"></span>

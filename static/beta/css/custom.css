@@ -616,7 +616,14 @@ table.colsearch-on .dt-colsearch-row {
   max-height: calc(100vh - 70px);
   overflow-y: auto;
 }
-@media (max-width: 767.98px) {
+/* From 992px the menu items share the bar with "SDBL", and at 992 they had 1px to spare:
+   another system's font (Bootstrap 5 uses each one's own) could wrap them. Tighter links
+   until 1200px leave room (e2e/navbar-height.spec.js asks for 40px). */
+@media (min-width: 992px) and (max-width: 1199.98px) {
+  .navbar { --bs-navbar-nav-link-padding-x: 0.3rem; }
+}
+/* The phone menu: below the navbar's expand breakpoint (navbar-expand-lg in nav.ejs). */
+@media (max-width: 991.98px) {
   .navbar-collapse {
     max-height: calc(100vh - 56px);
     overflow-y: auto;

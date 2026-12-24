@@ -61,9 +61,12 @@ followed it.
 >
 > Left as Bootstrap 5's own: the darker `bg-dark` navbar, 24px gutters, responsive heading
 > sizes on phones (the homepage is ~1,600px shorter there), the native file input on the
-> photo picker. Seen while checking and not caused by this: at 1280px the navbar is 80px tall
-> ("Contact Us" wraps) but the body is padded for 56px, under both versions; and
-> `roster-edit.spec.js` "the row menu opens upwards…" fails locally on master too.
+> photo picker. Seen while checking and not caused by this: from 768px to 1279px (1365px with
+> the Admin menu) the navbar wrapped to 80px over a page padded for 56px, under both versions;
+> fixed in the next commit (short name until 1400px, phone menu below 992px,
+> `e2e/navbar-height.spec.js`). PostHog put about 10% of real pageviews in that band, most of
+> them 1272–1280px Windows laptops. Also seen: `roster-edit.spec.js` "the row menu opens
+> upwards…" fails locally on master too.
 >
 > Still to do: deploy, then the brief's live checks — a draft filed through the real wizard
 > (the live-scorecard demo flow), a look at the scorecard pages on a phone — before 5 Jan.
