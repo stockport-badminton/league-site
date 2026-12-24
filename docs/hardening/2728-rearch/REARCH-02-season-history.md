@@ -55,11 +55,12 @@ The one-table-per-season representation costs, each recorded somewhere already:
   a list of archive tables that goes stale the moment a new season is archived".
 - **Archives drift from the live schema.** Each is a copy of the columns that existed that
   year; nothing keeps them in step.
-- **The player archives hold contact details.** `player20252026` has 1,094 rows with
-  encrypted `playerEmail` and `playerTel`, and so do the other player archives back to
-  2018/19. Nothing found reads them (checked 24 Oct 2026). They are contact details kept
-  for years for no purpose, and they would also need re-encrypting in any `DB_PI_KEY`
-  rotation (HARD-31).
+- ~~**The player archives hold contact details.**~~ **Wrong when written.** The archive
+  tables have `playerEmail` and `playerTel` columns (player2021…–2025… only, not back to
+  2018/19), but HARD-31 set every value to NULL on 14 Sep 2026, after checking that each
+  one also existed live. The 1,094 was the table's row count, not a count of values.
+  Checked in production on 24 Dec 2026: 0 of 4,884 rows hold either. The history tables
+  still leave the columns out.
 - **The rollover itself is not in the repository.** It is a function stored in production,
   `public.clone_season`, which is run by hand. See *How the rollover is done today*,
   below.
