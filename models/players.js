@@ -4,13 +4,14 @@ var seasonModel = require("./season");
 const { sql } = require('kysely');
 const { kysely, encrypt, decrypt } = require('../db');
 /** @typedef {import('kysely').RawBuilder<unknown>} Fragment */
+/** @typedef {import('kysely').Kysely<import('./../db/schema').DB>} Q */
 const levenshtein = require('js-levenshtein');
 const { rankByName } = require('../utils/nameMatch');
 
 
-// REARCH-01: on the typed query layer, except five the publish request calls, which wait
-// for the off-season (getNominatedPlayers, getMatchStats, getPrevRating,
-// getRatingStateBefore, refreshRatings; the brief lists them). The long analytic queries
+// REARCH-01: on the typed query layer. The two the ELO chain calls inside its transaction
+// (getRatingStateBefore, refreshRatings) take a query builder `q`: the module-wide `kysely`
+// by default, or the `trx` db.withTransaction hands over. The long analytic queries
 // (getMissedThreePlayers, getPlayerGameData, the player and pair stats,
 // getNamesClubsTeams) are typed `sql` templates with their SQL kept as it was; the stats'
 // optional clauses are `sql` fragments, each value bound where it is written.
@@ -98,11 +99,13 @@ exports.updateBulk = async function(BatchObj) {
 // GET
 /** @param {any} teamName */
 exports.getNominatedPlayers = async function(teamName) {
-  const [result] = await (await db.otherConnect()).query(
-    "SELECT CONCAT(first_name,' ',family_name) AS name, gender FROM player JOIN team ON team.id = player.team WHERE team.name = ? AND player.rank IS NOT NULL ORDER BY gender, player.rank",
-    teamName
-  )
-  return result
+  return kysely.selectFrom('player')
+    .innerJoin('team', 'team.id', 'player.team')
+    .select(eb => [concatName(eb).as('name'), 'player.gender'])
+    .where('team.name', '=', teamName)
+    .where('player.rank', 'is not', null)
+    .orderBy('player.gender').orderBy('player.rank')
+    .execute()
 }
 
 // All players registered to any team at a club, for the team-registration-form
@@ -291,11 +294,19 @@ ORDER BY t.club, t."rank", np.family_name, np.first_name;`).execute(kysely)
 
 /** @param {any} fixtureId */
 exports.getMatchStats = async function(fixtureId) {
-  const [result] = await (await db.otherConnect()).query(
-    "SELECT CONCAT(player.first_name,' ',player.family_name) AS name, team.name AS \"teamName\", b.\"avgPtsFor\", b.\"avgPtsAgainst\", \"gamesWon\" FROM ( SELECT playerId, AVG(ptsFor) AS \"avgPtsFor\", AVG(ptsAgainst) AS \"avgPtsAgainst\", SUM(won) AS \"gamesWon\" FROM ( SELECT \"homePlayer1\" AS playerid, \"homeScore\" AS ptsfor, \"awayScore\" AS ptsagainst, CASE WHEN \"homeScore\" > \"awayScore\" THEN 1 ELSE 0 END AS won FROM game WHERE fixture = ? AND (\"awayPlayer1\" !=0 AND \"awayPlayer2\" != 0 AND \"homePlayer2\" != 0 AND \"homePlayer1\" !=0) UNION ALL SELECT \"homePlayer2\" AS playerid, \"homeScore\" AS ptsfor, \"awayScore\" AS ptsagainst, CASE WHEN \"homeScore\" > \"awayScore\" THEN 1 ELSE 0 END AS won FROM game WHERE fixture = ? AND (\"awayPlayer1\" !=0 AND \"awayPlayer2\" != 0 AND \"homePlayer2\" != 0 AND \"homePlayer1\" !=0) UNION ALL SELECT \"awayPlayer1\" AS playerid, \"awayScore\" AS ptsfor, \"homeScore\" AS ptsagainst, CASE WHEN \"homeScore\" < \"awayScore\" THEN 1 ELSE 0 END AS won FROM game WHERE fixture = ? AND (\"awayPlayer1\" !=0 AND \"awayPlayer2\" != 0 AND \"homePlayer2\" != 0 AND \"homePlayer1\" !=0) UNION ALL SELECT \"awayPlayer2\" AS playerid, \"awayScore\" AS ptsfor, \"homeScore\" AS ptsagainst, CASE WHEN \"homeScore\" < \"awayScore\" THEN 1 ELSE 0 END AS won FROM game WHERE fixture = ? AND (\"awayPlayer1\" !=0 AND \"awayPlayer2\" != 0 AND \"homePlayer2\" != 0 AND \"homePlayer1\" !=0) ) AS a GROUP BY playerId ) AS b JOIN player ON b.playerId = player.id JOIN team ON player.team = team.id ORDER BY \"teamName\", \"gamesWon\" DESC, \"avgPtsAgainst\" ASC",
-    Array(4).fill(fixtureId * 1)
-  )
-  return result
+  const id = fixtureId * 1
+  // The SQL as it was, as a typed template: one row per player, over the fixture's games
+  // that had all four players on court.
+  const query = /** @type {import('kysely').RawBuilder<{ name: string, teamName: string, avgPtsFor: string, avgPtsAgainst: string, gamesWon: string }>} */ (sql`SELECT CONCAT(player.first_name,' ',player.family_name) AS name, team.name AS "teamName", b."avgPtsFor", b."avgPtsAgainst", "gamesWon"
+    FROM ( SELECT playerId, AVG(ptsFor) AS "avgPtsFor", AVG(ptsAgainst) AS "avgPtsAgainst", SUM(won) AS "gamesWon"
+    FROM ( SELECT "homePlayer1" AS playerid, "homeScore" AS ptsfor, "awayScore" AS ptsagainst, CASE WHEN "homeScore" > "awayScore" THEN 1 ELSE 0 END AS won FROM game WHERE fixture = ${id} AND ("awayPlayer1" !=0 AND "awayPlayer2" != 0 AND "homePlayer2" != 0 AND "homePlayer1" !=0)
+    UNION ALL SELECT "homePlayer2" AS playerid, "homeScore" AS ptsfor, "awayScore" AS ptsagainst, CASE WHEN "homeScore" > "awayScore" THEN 1 ELSE 0 END AS won FROM game WHERE fixture = ${id} AND ("awayPlayer1" !=0 AND "awayPlayer2" != 0 AND "homePlayer2" != 0 AND "homePlayer1" !=0)
+    UNION ALL SELECT "awayPlayer1" AS playerid, "awayScore" AS ptsfor, "homeScore" AS ptsagainst, CASE WHEN "homeScore" < "awayScore" THEN 1 ELSE 0 END AS won FROM game WHERE fixture = ${id} AND ("awayPlayer1" !=0 AND "awayPlayer2" != 0 AND "homePlayer2" != 0 AND "homePlayer1" !=0)
+    UNION ALL SELECT "awayPlayer2" AS playerid, "awayScore" AS ptsfor, "homeScore" AS ptsagainst, CASE WHEN "homeScore" < "awayScore" THEN 1 ELSE 0 END AS won FROM game WHERE fixture = ${id} AND ("awayPlayer1" !=0 AND "awayPlayer2" != 0 AND "homePlayer2" != 0 AND "homePlayer1" !=0)
+    ) AS a GROUP BY  playerId
+    ) AS b JOIN  player ON b.playerId = player.id JOIN team ON player.team = team.id
+    ORDER BY "teamName" , "gamesWon" DESC, "avgPtsAgainst" ASC`)
+  return (await query.execute(kysely)).rows
 }
 
 
@@ -1147,12 +1158,12 @@ exports.getPlayerClubandTeamById = async function(playerId) {
 
 // The ELO of the player in a given slot of a game row. Shared by the two queries below
 // so the four-way CASE is written once.
-const SLOT_END = (/** @type {any} */ pid) => `CASE
+const SLOT_END = (/** @type {Fragment} */ pid) => /** @type {import('kysely').RawBuilder<number | null>} */ (sql`CASE
     WHEN g."homePlayer1" = ${pid} THEN g."homePlayer1End"
     WHEN g."homePlayer2" = ${pid} THEN g."homePlayer2End"
     WHEN g."awayPlayer1" = ${pid} THEN g."awayPlayer1End"
     WHEN g."awayPlayer2" = ${pid} THEN g."awayPlayer2End"
-  END`
+  END`)
 
 // Each player's division rank IN A GIVEN SEASON: { [playerId]: rank }.
 //
@@ -1207,15 +1218,18 @@ exports.getPrevRating = async function(endDate, fixturePlayers, opts = {}) {
 
   const found = {}
   if (ids.length > 0) {
-    const sql = ids.map(() => `(SELECT ?::int AS "playerId", rating, date FROM (
-  SELECT ${SLOT_END('?')} AS rating, f.date, g.id AS gid
+    // One latest-rating subquery per player, UNION ALL'd. Each id is bound six times, as
+    // the string version bound it (once for the column, four in the CASE, once in IN).
+    const one = (/** @type {number} */ id) => /** @type {Fragment} */ (sql`(SELECT ${id}::int AS "playerId", rating, date FROM (
+  SELECT ${SLOT_END(/** @type {Fragment} */ (sql`${id}`))} AS rating, f.date, g.id AS gid
   FROM game g JOIN fixture f ON g.fixture = f.id
-  WHERE ? IN (g."homePlayer1", g."homePlayer2", g."awayPlayer1", g."awayPlayer2")
+  WHERE ${id} IN (g."homePlayer1", g."homePlayer2", g."awayPlayer1", g."awayPlayer2")
     AND f.status = 'complete'
-    AND f.date < ?
-) a WHERE rating > 0 ORDER BY date DESC, gid DESC LIMIT 1)`).join(' UNION ALL ')
-    const params = ids.flatMap(id => [id, id, id, id, id, id, endDate])
-    const [rows] = await (await db.otherConnect()).query(sql, params)
+    AND f.date < ${endDate}
+) a WHERE rating > 0 ORDER BY date DESC, gid DESC LIMIT 1)`)
+    const query = /** @type {import('kysely').RawBuilder<{ playerId: number, rating: number, date: Date }>} */ (
+      sql`${sql.join(ids.map(one), /** @type {Fragment} */ (sql` UNION ALL `))}`)
+    const { rows } = await query.execute(kysely)
     for (const r of rows) found[r.playerId] = r
   }
 
@@ -1240,13 +1254,12 @@ exports.getPrevRating = async function(endDate, fixturePlayers, opts = {}) {
 // the publish path used to rate everybody as established. A player with no rated game
 // is absent, and the caller starts them at 1500 with nothing played. `conn` lets
 // utils/eloChain read inside its own transaction.
-/** @param {any} fixtureId @param {any} playerIds @param {any} conn */
-exports.getRatingStateBefore = async function(fixtureId, playerIds, conn) {
+/** @param {any} fixtureId @param {any} playerIds @param {Q} [q] */
+exports.getRatingStateBefore = async function(fixtureId, playerIds, q = kysely) {
   const ids = (playerIds || []).map((/** @type {any} */ n) => parseInt(n, 10)).filter((/** @type {any} */ n) => n > 0)
   if (ids.length === 0) return {}
-  const c = conn || await db.otherConnect()
-  const [rows] = await c.query(
-    `SELECT s.pid AS "playerId",
+  const query = /** @type {import('kysely').RawBuilder<{ playerId: number, rating: number, date: Date, gamesCount: number }>} */ (
+    sql`SELECT s.pid AS "playerId",
             (array_agg(s.rating ORDER BY f.date DESC, f.id DESC, g.id DESC, s.slot DESC))[1] AS rating,
             MAX(f.date) AS date,
             COUNT(*)::int AS "gamesCount"
@@ -1257,13 +1270,12 @@ exports.getRatingStateBefore = async function(fixtureId, playerIds, conn) {
        (1, g."homePlayer1", g."homePlayer1End"), (2, g."homePlayer2", g."homePlayer2End"),
        (3, g."awayPlayer1", g."awayPlayer1End"), (4, g."awayPlayer2", g."awayPlayer2End")
      ) AS s(slot, pid, rating)
-     WHERE s.pid = ANY(?::int[])
+     WHERE s.pid = ANY(${ids}::int[])
        AND s.rating > 0
        AND f.status = 'complete'
-       AND (f.date, f.id) < (SELECT date, id FROM fixture WHERE id = ?)
-     GROUP BY s.pid`,
-    [ids, fixtureId]
-  )
+       AND (f.date, f.id) < (SELECT date, id FROM fixture WHERE id = ${fixtureId})
+     GROUP BY s.pid`)
+  const { rows } = await query.execute(q)
   return Object.fromEntries(rows.map((/** @type {any} */ r) => [r.playerId, { rating: r.rating, date: r.date, gamesCount: r.gamesCount }]))
 }
 
@@ -1275,24 +1287,21 @@ exports.getRatingStateBefore = async function(fixtureId, playerIds, conn) {
 // it back from the games rather than carrying the in-memory value means a late
 // scorecard for an older fixture cannot overwrite a newer rating. `conn` lets the
 // caller do this inside the transaction that wrote the games.
-/** @param {any} playerIds @param {any} conn */
-exports.refreshRatings = async function(playerIds, conn) {
+/** @param {any} playerIds @param {Q} [q] */
+exports.refreshRatings = async function(playerIds, q = kysely) {
   const ids = (playerIds || []).map((/** @type {any} */ n) => parseInt(n, 10)).filter((/** @type {any} */ n) => n > 0)
   if (ids.length === 0) return
-  const c = conn || await db.otherConnect()
-  await c.query(
-    `UPDATE player SET rating = COALESCE((
-       SELECT ${SLOT_END('player.id')}
+  const pid = /** @type {Fragment} */ (sql.ref('player.id'))
+  await /** @type {import('kysely').RawBuilder<never>} */ (sql`UPDATE player SET rating = COALESCE((
+       SELECT ${SLOT_END(pid)}
        FROM game g JOIN fixture f ON f.id = g.fixture
        WHERE player.id IN (g."homePlayer1", g."homePlayer2", g."awayPlayer1", g."awayPlayer2")
          AND f.status = 'complete'
-         AND ${SLOT_END('player.id')} > 0
+         AND ${SLOT_END(pid)} > 0
        ORDER BY f.date DESC, g.id DESC
        LIMIT 1
      ), rating)
-     WHERE id = ANY(?::int[])`,
-    [ids]
-  )
+     WHERE id = ANY(${ids}::int[])`).execute(q)
 }
 
 // Writes [id, rating] pairs in one statement. The backfill's per-fixture rating write

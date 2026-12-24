@@ -14,8 +14,8 @@
 // FIRST and discarding it if unrated SECOND, so a void fixture or walkover in someone's
 // recent history reset them to 1500.
 //
-// The db layer is faked to capture SQL and hand back canned rows; these tests are about
-// which tables the queries read and what the model does with the answer.
+// What is left here needs no database: the season name is refused before any query. The
+// rest moved to __tests__/db/ (see below).
 
 jest.mock('../../db_connect.js', () => {
   const state = { log: [], respond: () => [] };
@@ -54,69 +54,9 @@ describe('Player.getSeasonRanks', () => {
   });
 });
 
-describe('Player.getPrevRating', () => {
-  // The season ranks come from getSeasonRanks, tested against a real database; here it
-  // is stubbed, so these tests are about what getPrevRating does with its answer.
-  function respondWith({ ratings = [], ranks = [] }) {
-    db.__state.respond = () => ratings;
-    jest.spyOn(Player, 'getSeasonRanks')
-      .mockResolvedValue(Object.fromEntries(ranks.map(r => [r.id, r.rank])));
-  }
-  afterEach(() => jest.restoreAllMocks());
-
-  it('takes rank from the season being replayed, not the player\'s current team', async () => {
-    respondWith({
-      ratings: [{ playerId: 409, rating: 1200, date: '2021-11-01' }],
-      ranks: [{ id: 409, rank: 4 }],
-    });
-    const out = await Player.getPrevRating('2022-01-01', { 409: {} }, { season: '20212022', fallbackRank: 2 });
-    expect(out[409]).toEqual({ rating: 1200, date: '2021-11-01', rank: 4 });
-    expect(Player.getSeasonRanks).toHaveBeenCalledWith('20212022', [409]);
-    // The rating lookup itself must not depend on the player having a team at all —
-    // it used to inner-join player -> team -> division, so a player with no current
-    // team lost their whole history and restarted at 1500.
-    const ratingSql = db.__state.log.find(l => l.sql.includes('FROM game g')).sql;
-    expect(ratingSql).not.toMatch(/JOIN team/);
-  });
-
-  it('uses the fixture\'s rank for a player with no team that season (no adjustment), not Premier', async () => {
-    respondWith({ ratings: [], ranks: [] });
-    const out = await Player.getPrevRating('2022-01-01', { 77: {} }, { season: '20212022', fallbackRank: 3 });
-    expect(out[77]).toMatchObject({ rating: 1500, rank: 3 });
-  });
-
-  it('skips an unrated game rather than letting it reset the player to 1500', async () => {
-    respondWith({ ratings: [] });
-    await Player.getPrevRating('2022-01-01', { 409: {} }, { season: '20212022', fallbackRank: 4 });
-    const ratingSql = db.__state.log.find(l => l.sql.includes('FROM game g')).sql;
-    // The `rating > 0` filter must sit BEFORE the ORDER BY ... LIMIT 1 picks the latest,
-    // in the same query block. Filtering outside it is what reset players to 1500.
-    expect(ratingSql).toMatch(/\) a WHERE rating > 0 ORDER BY date DESC, gid DESC LIMIT 1\)/);
-    expect(ratingSql).toMatch(/f\.status = 'complete'/);
-  });
-
-  it('sends no rating query for a fixture with only placeholder players', async () => {
-    const out = await Player.getPrevRating('2022-01-01', { 0: {} }, { fallbackRank: 2 });
-    expect(out[0]).toMatchObject({ rating: 1500, rank: 2 });
-    expect(db.__state.log.filter(l => l.sql.includes('FROM game g'))).toHaveLength(0);
-  });
-});
-
-describe('Player.refreshRatings', () => {
-  it('reads each player\'s latest rated game back from `game`, keeping the old value if none', async () => {
-    await Player.refreshRatings(['1', '2', '0', 'undefined']);
-    expect(db.__state.log).toHaveLength(1);
-    const { sql, params } = db.__state.log[0];
-    expect(sql).toMatch(/^UPDATE player SET rating = COALESCE\(\(/);
-    expect(sql).toMatch(/ORDER BY f\.date DESC, g\.id DESC LIMIT 1 \), rating\)/);
-    expect(params).toEqual([[1, 2]]);
-  });
-
-  it('does nothing when there is nobody to refresh', async () => {
-    await Player.refreshRatings(['0']);
-    expect(db.__state.log).toHaveLength(0);
-  });
-});
+// getPrevRating and refreshRatings were checked here by reading the SQL a faked database
+// was handed. Since REARCH-01 converted them (Dec 2026) they are tested against a real
+// Postgres instead: __tests__/db/elo-prev-rating.test.js and players-writes.test.js.
 
 // Keeps the fake honest: current() must not be one of the archive seasons used above,
 // or "current season reads live tables" would be testing the wrong branch.

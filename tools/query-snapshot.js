@@ -160,21 +160,28 @@ async function snapshot(target, cases) {
   if (typeof mod[fn] !== 'function') throw new Error(`models/${model}.js exports no function ${fn}`);
 
   const out = [];
-  for (const c of cases) {
-    // Some models print their SQL; that is noise here, and it once carried DB_PI_KEY.
-    const log = console.log;
-    console.log = () => {};
-    let result;
-    try {
-      result = normalise(await mod[fn](...c.args));
-    } catch (err) {
-      result = { $error: err.message };
-    } finally {
-      console.log = log;
-    }
-    out.push({ label: c.label, args: c.args, result });
-  }
+  for (const c of cases) out.push(await runCase(mod[fn], c));
   return out;
+}
+
+// One case. The arguments are recorded as they were passed, copied BEFORE the call: a
+// function that fills in the object it is given (players.getPrevRating does) would
+// otherwise be recorded with its own output, holding live Dates, and every compare would
+// report "arguments differ" — against the unchanged code too (found 24 Dec 2026).
+async function runCase(fn, c) {
+  const args = JSON.parse(JSON.stringify(c.args));
+  // Some models print their SQL; that is noise here, and it once carried DB_PI_KEY.
+  const log = console.log;
+  console.log = () => {};
+  let result;
+  try {
+    result = normalise(await fn(...c.args));
+  } catch (err) {
+    result = { $error: err.message };
+  } finally {
+    console.log = log;
+  }
+  return { label: c.label, args, result };
 }
 
 async function main() {
@@ -242,4 +249,4 @@ async function main() {
 
 if (require.main === module) main();
 
-module.exports = { localReadOnlyUrl, normalise, diff, canonical };
+module.exports = { localReadOnlyUrl, normalise, diff, canonical, runCase };

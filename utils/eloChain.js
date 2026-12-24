@@ -81,7 +81,7 @@ function rateFixtureGames(games, fixturePlayers, fixture) {
 // everyone at zero). For a fault that is in every fixture, not one that spreads from
 // this one. opts.maxFixtures raises the cap for that.
 async function rerateFrom(fixtureId, opts = {}) {
-  return db.withTransaction(async conn => {
+  return db.withTransaction(async (conn, trx) => {
     await conn.query('SELECT pg_advisory_xact_lock(?::bigint)', [LOCK_KEY])
 
     const season = await Fixture.getFixtureDetails({ status: 'complete' })
@@ -117,7 +117,7 @@ async function rerateFrom(fixtureId, opts = {}) {
 
       // A clean player's history up to here is unchanged, so the database is right
       // about them; a dirty one's is not, and only memory has it.
-      const loaded = await Player.getRatingStateBefore(fixture.id, pids.filter(p => !(p in known)), conn)
+      const loaded = await Player.getRatingStateBefore(fixture.id, pids.filter(p => !(p in known)), trx)
       const fixturePlayers = {}
       for (const p of pids) {
         const base = known[p] || loaded[p] || { rating: 1500, date: null, gamesCount: 0 }
@@ -139,8 +139,8 @@ async function rerateFrom(fixtureId, opts = {}) {
     const maxShift = writes.reduce((m, row) => Math.max(m, ...SLOTS.map(([, e]) => Math.abs(row[e] - Number(storedById[row.id][e])))), 0)
     if (opts.dryRun) return { fixtures: rerated, games: writes.length, players: dirty.size, maxShift, dryRun: true }
 
-    await Game.updateEloBatch(writes, conn)
-    if (writes.length > 0) await Player.refreshRatings([...dirty], conn)
+    await Game.updateEloBatch(writes, trx)
+    if (writes.length > 0) await Player.refreshRatings([...dirty], trx)
     if (rerated > 1) log.info(`[elo-chain] fixture ${fixtureId}: re-rated ${rerated} fixtures, ${writes.length} games, ${dirty.size} players`)
     return { fixtures: rerated, games: writes.length, players: dirty.size, maxShift }
   })

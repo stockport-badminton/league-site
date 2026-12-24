@@ -3,13 +3,9 @@
 // See migrations/024_social_result_post.sql for the states and why this is a queue rather
 // than a call inside the publish request. Mirrors models/threadsResultPost.js.
 
-const db = require('../db_connect.js');
 const ThreadsResultPost = require('./threadsResultPost');
 const { kysely } = require('../db');
 
-// REARCH-01: everything here is on the typed query layer except `enqueue`, which runs
-// inside the publish request (Fixture.sendResultZap). The brief keeps the publish path for
-// the off-season.
 
 /**
  * Queue a fixture's result for each target kind. A target already queued for that fixture,
@@ -18,13 +14,11 @@ const { kysely } = require('../db');
 /** @param {number} fixtureId @param {string[]} targets */
 exports.enqueue = async function(fixtureId, targets) {
   if (!targets.length) return [];
-  const conn = await db.otherConnect();
-  const [rows] = await conn.query(
-    `INSERT INTO social_result_post (fixture_id, target)
-     VALUES ${targets.map(() => '(?, ?)').join(', ')}
-     ON CONFLICT (fixture_id, target) DO NOTHING
-     RETURNING id, target`, targets.flatMap(t => [fixtureId, t]));
-  return rows;
+  return kysely.insertInto('social_result_post')
+    .values(targets.map(target => ({ fixture_id: fixtureId, target })))
+    .onConflict(oc => oc.columns(['fixture_id', 'target']).doNothing())
+    .returning(['id', 'target'])
+    .execute();
 };
 
 /**

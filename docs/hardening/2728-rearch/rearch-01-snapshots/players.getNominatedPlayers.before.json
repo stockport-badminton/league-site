@@ -1,0 +1,166 @@
+{
+  "function": "players.getNominatedPlayers",
+  "database": "sdbl",
+  "taken": "2026-12-24T09:54:57.120Z",
+  "cases": [
+    {
+      "label": "manor",
+      "args": [
+        "Manor A"
+      ],
+      "result": [
+        {
+          "name": "Sarah  Roberts",
+          "gender": "Female"
+        },
+        {
+          "name": "Holly Legnar (nee Robinson)",
+          "gender": "Female"
+        },
+        {
+          "name": "Hazel Baron (Robinson)",
+          "gender": "Female"
+        },
+        {
+          "name": "Jo Woolley",
+          "gender": "Female"
+        },
+        {
+          "name": "Claire Inglis",
+          "gender": "Female"
+        },
+        {
+          "name": "Ann Connors",
+          "gender": "Female"
+        },
+        {
+          "name": "Sally White",
+          "gender": "Female"
+        },
+        {
+          "name": "Gareth Moorhouse",
+          "gender": "Male"
+        },
+        {
+          "name": "Rob Elliot",
+          "gender": "Male"
+        },
+        {
+          "name": "Sam Roe",
+          "gender": "Male"
+        },
+        {
+          "name": "Mike Slater",
+          "gender": "Male"
+        },
+        {
+          "name": "John  Littlewood",
+          "gender": "Male"
+        },
+        {
+          "name": "Jay  Kainth",
+          "gender": "Male"
+        },
+        {
+          "name": "Oliver  Tharratt",
+          "gender": "Male"
+        },
+        {
+          "name": "Max  Sprenger",
+          "gender": "Male"
+        },
+        {
+          "name": "Chris Norris",
+          "gender": "Male"
+        },
+        {
+          "name": "Craig Browne",
+          "gender": "Male"
+        },
+        {
+          "name": "Paul Healey",
+          "gender": "Male"
+        },
+        {
+          "name": "Steve Lundie",
+          "gender": "Male"
+        },
+        {
+          "name": "Andy Roe",
+          "gender": "Male"
+        },
+        {
+          "name": "David Haynes",
+          "gender": "Male"
+        },
+        {
+          "name": "Neil Kenyon",
+          "gender": "Male"
+        },
+        {
+          "name": "Sridhar Surapaneni",
+          "gender": "Male"
+        },
+        {
+          "name": "Jamie Megson",
+          "gender": "Male"
+        }
+      ]
+    },
+    {
+      "label": "cgc",
+      "args": [
+        "College Green C"
+      ],
+      "result": [
+        {
+          "name": "Gabby  Chan",
+          "gender": "Female"
+        },
+        {
+          "name": "Jennie Sutcliffe",
+          "gender": "Female"
+        },
+        {
+          "name": "Karen Hodgson",
+          "gender": "Female"
+        },
+        {
+          "name": "Helen  Edghill",
+          "gender": "Female"
+        },
+        {
+          "name": "Ross  McLanachan",
+          "gender": "Male"
+        },
+        {
+          "name": "Tom  Davis",
+          "gender": "Male"
+        },
+        {
+          "name": "Alexander Hey",
+          "gender": "Male"
+        },
+        {
+          "name": "Andy Brown",
+          "gender": "Male"
+        },
+        {
+          "name": "Simon Owen",
+          "gender": "Male"
+        },
+        {
+          "name": "Dave Haigh",
+          "gender": "Male"
+        }
+      ]
+    },
+    {
+      "label": "none",
+      "args": [
+        "No Such Team"
+      ],
+      "result": []
+    }
+  ]
+}

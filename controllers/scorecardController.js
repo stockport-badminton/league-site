@@ -445,9 +445,9 @@ exports.full_fixture_post = async function(req, res, next) {
     // Three fixtures from last season are still in that state (#6117, #6576, #6037);
     // nobody noticed for a whole season, because a half-applied result renders
     // perfectly. `node tools/dbq.js --check orphan-results`
-    await db.withTransaction(async conn => {
+    await db.withTransaction(async (conn, trx) => {
       await Fixture.updateById(fixtureObject, FixtureIdResult[0].id, conn);
-      await Game.createBatch(gameObject, conn);
+      await Game.createBatch(gameObject, trx);
     });
 
     // The ratings above are a first answer, there so the result is never left unrated.

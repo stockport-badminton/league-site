@@ -1,12 +1,15 @@
 // @ts-check
 var db = require('../db_connect.js');
 var seasonModel = require("./season");
+const { sql } = require('kysely');
 const { kysely } = require('../db');
 
-// REARCH-01: on the typed query layer except createBatch and updateEloBatch. Both run on the
-// publish path — createBatch writes a result's games inside POST /scorecard-beta's
-// transaction, updateEloBatch re-rates after it (utils/eloChain) — and take a `conn` from
-// the old wrapper. The brief keeps the publish path for the off-season.
+/** @typedef {import('kysely').Kysely<import('../db/schema').DB>} Q */
+/** @typedef {import('kysely').RawBuilder<unknown>} Fragment */
+
+// REARCH-01: on the typed query layer. createBatch and updateEloBatch run inside the
+// publish path's transactions, so they take a query builder `q`: the module-wide `kysely`
+// by default, or the `trx` db.withTransaction hands over (the transaction's connection).
 
 
 // ── ELO tuning constants ──────────────────────────────────────────────────
@@ -60,18 +63,24 @@ function splitPairDelta(pairDelta, ratingA, ratingB) {
   return [deltaA, deltaB]
 }
 
-// `conn` is optional, so a caller can write the games inside the same transaction as
-// the fixture result they belong to. See Fixture.updateById for why that matters.
-/** @param {any} batchObj @param {any} [conn] */
-exports.createBatch = async function(batchObj, conn) {
+// A result's games: { tablename: 'game', fields: [column, …], data: [{ column: value }] }.
+// Pass the publish transaction's `trx` as `q`, so the games land with the fixture result
+// they belong to or not at all (see Fixture.updateById).
+//
+// Each value goes in the column it is named for. The string version paired `fields` with
+// Object.values(row), i.e. the order the keys were added, and scorecardController adds a
+// game's End ratings before its Start ones when all four players are 0 — so those games
+// had Start and End swapped. Invisible (both are 1500 then, and eloChain re-rates them),
+// but the pairing is by name now. An undefined value is written as NULL, as before;
+// Kysely would otherwise use the column's default.
+/** @param {any} batchObj @param {Q} [q] */
+exports.createBatch = async function(batchObj, q = kysely) {
   if (!db.isObject(batchObj)) throw new Error('not object')
-  const fields = batchObj.fields.map((/** @type {string} */ f) => `"${f}"`).join(',')
-  const rows = Object.values(batchObj.data).map(row => Object.values(row))
-  const valueClauses = rows.map(row => '(' + row.map(() => '?').join(',') + ')').join(',')
-  const sql = `INSERT INTO "${batchObj.tablename}" (${fields}) VALUES ${valueClauses}`
-  const c = conn || await db.otherConnect()
-  const [result] = await c.query(sql, rows.flat())
-  return result
+  if (batchObj.tablename !== 'game') throw new Error(`createBatch writes games, not ${batchObj.tablename}`)
+  const fields = /** @type {string[]} */ (batchObj.fields)
+  const rows = Object.values(batchObj.data).map((/** @type {Record<string, unknown>} */ row) =>
+    Object.fromEntries(fields.map(f => [f, row[f] === undefined ? null : row[f]])))
+  await q.insertInto('game').values(/** @type {any} */ (rows)).execute()
 }
 
 /** @param {number} fixtureId */
@@ -98,18 +107,16 @@ const ELO_COLUMNS = [
 // Writes the eight ELO columns for many games in one statement: rows are
 // [{ id, homePlayer1Start, ..., awayPlayer2End }]. One round trip rather than one per
 // game, because utils/eloChain runs this after a publish, in front of Firebase's 60s.
-/** @param {any[]} rows @param {any} [conn] */
-exports.updateEloBatch = async function(rows, conn) {
+// A typed template: the builder has no spelling for UPDATE … FROM (VALUES …).
+/** @param {any[] | undefined} rows @param {Q} [q] */
+exports.updateEloBatch = async function(rows, q = kysely) {
   if (!rows || rows.length === 0) return
-  const values = rows.map(() => `(${['?::int', ...ELO_COLUMNS.map(() => '?::int')].join(',')})`).join(',')
-  const params = rows.flatMap(r => [r.id, ...ELO_COLUMNS.map(k => r[k])])
-  const c = conn || await db.otherConnect()
-  await c.query(
-    `UPDATE game g SET ${ELO_COLUMNS.map(k => `"${k}" = v."${k}"`).join(', ')}
-     FROM (VALUES ${values}) AS v(id, ${ELO_COLUMNS.map(k => `"${k}"`).join(', ')})
-     WHERE g.id = v.id`,
-    params
-  )
+  const int = (/** @type {unknown} */ v) => /** @type {Fragment} */ (sql`${v}::int`)
+  const tuples = rows.map(r => /** @type {Fragment} */ (sql`(${sql.join([r.id, ...ELO_COLUMNS.map(k => r[k])].map(int))})`))
+  const sets = ELO_COLUMNS.map(k => /** @type {Fragment} */ (sql`${sql.id(k)} = ${sql.ref(`v.${k}`)}`))
+  await /** @type {import('kysely').RawBuilder<never>} */ (sql`UPDATE game g SET ${sql.join(sets)}
+     FROM (VALUES ${sql.join(tuples)}) AS v(id, ${sql.join(ELO_COLUMNS.map(k => sql.id(k)))})
+     WHERE g.id = v.id`).execute(q)
 }
 
 /** @param {any} game @param {Record<string, any>} fixturePlayers @param {unknown} endDate @param {number} division */

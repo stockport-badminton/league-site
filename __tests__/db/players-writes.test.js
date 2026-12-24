@@ -143,3 +143,52 @@ describe('setRatings', () => {
     await expect(Player.setRatings([])).resolves.toBeUndefined();
   });
 });
+
+// refreshRatings runs after every publish and after the ELO chain: player.rating is what
+// /player-stats shows. REARCH-01, Dec 2026: written against the string query first.
+describe('refreshRatings', () => {
+  // The latest End rating of each player in a completed fixture, worked out a different
+  // way from the model (one row per slot, newest first), so the test is not the query
+  // checking itself.
+  const latestEnd = async id => (await run(`
+    SELECT s.rating FROM game g JOIN fixture f ON f.id = g.fixture
+    CROSS JOIN LATERAL (VALUES (g."homePlayer1", g."homePlayer1End", 1), (g."homePlayer2", g."homePlayer2End", 2),
+                               (g."awayPlayer1", g."awayPlayer1End", 3), (g."awayPlayer2", g."awayPlayer2End", 4)) s(pid, rating, slot)
+    WHERE s.pid = ? AND f.status = 'complete' AND s.rating > 0
+    ORDER BY f.date DESC, g.id DESC, s.slot ASC LIMIT 1`, [id]))[0];
+  const rating = async id => (await run('SELECT rating FROM player WHERE id = ?', [id]))[0].rating;
+
+  let played;
+  beforeEach(async () => {
+    // Give every seed game a distinct End rating per slot, so "the latest" is checkable.
+    await run(`UPDATE game SET "homePlayer1End" = 1000 + id, "homePlayer2End" = 2000 + id,
+                               "awayPlayer1End" = 3000 + id, "awayPlayer2End" = 4000 + id`);
+    const rows = await run(`SELECT DISTINCT g."homePlayer1" AS id FROM game g JOIN fixture f ON f.id = g.fixture
+                            WHERE f.status = 'complete' AND g."homePlayer1" > 0 ORDER BY 1 LIMIT 3`);
+    played = rows.map(r => r.id);
+    expect(played.length).toBeGreaterThan(1);
+    await run('UPDATE player SET rating = 77 WHERE id = ANY(?::int[])', [played]);
+  });
+
+  it("sets each player's rating to their latest End rating in a completed fixture", async () => {
+    await Player.refreshRatings(played.map(String));
+    for (const id of played) expect(await rating(id)).toBe((await latestEnd(id)).rating);
+  });
+
+  it('leaves a player with no rated game, and everyone not named, alone', async () => {
+    await player(9101);
+    await run('UPDATE player SET rating = 55 WHERE id = 9101');
+    await Player.refreshRatings([played[0], 9101, 0, 'x']);
+    expect(await rating(9101)).toBe(55);
+    expect(await rating(played[1])).toBe(77);
+  });
+
+  it('skips a zero End, and nothing named is no write', async () => {
+    await run(`UPDATE game SET "homePlayer1End" = 0 WHERE "homePlayer1" = ?`, [played[0]]);
+    await Player.refreshRatings([played[0]]);
+    const expected = await latestEnd(played[0]);
+    expect(await rating(played[0])).toBe(expected ? expected.rating : 77);
+    await expect(Player.refreshRatings([])).resolves.toBeUndefined();
+    await expect(Player.refreshRatings(undefined)).resolves.toBeUndefined();
+  });
+});

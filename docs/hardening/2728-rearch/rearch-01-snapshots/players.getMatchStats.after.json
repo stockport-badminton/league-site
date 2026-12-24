@@ -1,0 +1,354 @@
+{
+  "function": "players.getMatchStats",
+  "database": "sdbl",
+  "taken": "2026-12-24T09:57:36.600Z",
+  "cases": [
+    {
+      "label": "manor",
+      "args": [
+        6550
+      ],
+      "result": [
+        {
+          "name": "Julia  Davis",
+          "teamName": "Disley A",
+          "avgPtsFor": "18.8333333333333333",
+          "avgPtsAgainst": "16.8333333333333333",
+          "gamesWon": "4"
+        },
+        {
+          "name": "Catherine Tann",
+          "teamName": "Disley A",
+          "avgPtsFor": "16.8333333333333333",
+          "avgPtsAgainst": "18.8333333333333333",
+          "gamesWon": "2"
+        },
+        {
+          "name": "Natalie Clemmit",
+          "teamName": "Disley A",
+          "avgPtsFor": "16.0000000000000000",
+          "avgPtsAgainst": "19.0000000000000000",
+          "gamesWon": "2"
+        },
+        {
+          "name": "Gary Worsley",
+          "teamName": "Disley A",
+          "avgPtsFor": "7.6666666666666667",
+          "avgPtsAgainst": "21.0000000000000000",
+          "gamesWon": "0"
+        },
+        {
+          "name": "Jon Paul",
+          "teamName": "Disley A",
+          "avgPtsFor": "11.1666666666666667",
+          "avgPtsAgainst": "21.6666666666666667",
+          "gamesWon": "0"
+        },
+        {
+          "name": "Nathan Marshall",
+          "teamName": "Disley A",
+          "avgPtsFor": "12.5000000000000000",
+          "avgPtsAgainst": "21.6666666666666667",
+          "gamesWon": "0"
+        },
+        {
+          "name": "Sam Roe",
+          "teamName": "Manor A",
+          "avgPtsFor": "21.0000000000000000",
+          "avgPtsAgainst": "8.6666666666666667",
+          "gamesWon": "6"
+        },
+        {
+          "name": "Rob Elliot",
+          "teamName": "Manor A",
+          "avgPtsFor": "21.6666666666666667",
+          "avgPtsAgainst": "10.1666666666666667",
+          "gamesWon": "6"
+        },
+        {
+          "name": "Gareth Moorhouse",
+          "teamName": "Manor A",
+          "avgPtsFor": "21.6666666666666667",
+          "avgPtsAgainst": "12.5000000000000000",
+          "gamesWon": "6"
+        },
+        {
+          "name": "Holly Legnar (nee Robinson)",
+          "teamName": "Manor A",
+          "avgPtsFor": "18.8333333333333333",
+          "avgPtsAgainst": "16.1666666666666667",
+          "gamesWon": "4"
+        },
+        {
+          "name": "Hazel Baron (Robinson)",
+          "teamName": "Manor A",
+          "avgPtsFor": "19.0000000000000000",
+          "avgPtsAgainst": "17.0000000000000000",
+          "gamesWon": "4"
+        },
+        {
+          "name": "Jo Woolley",
+          "teamName": "Manor A",
+          "avgPtsFor": "16.8333333333333333",
+          "avgPtsAgainst": "18.5000000000000000",
+          "gamesWon": "2"
+        }
+      ]
+    },
+    {
+      "label": "cgc-blanks",
+      "args": [
+        6574
+      ],
+      "result": [
+        {
+          "name": "Gabby  Chan",
+          "teamName": "College Green C",
+          "avgPtsFor": "21.0000000000000000",
+          "avgPtsAgainst": "10.2500000000000000",
+          "gamesWon": "4"
+        },
+        {
+          "name": "Jennie Sutcliffe",
+          "teamName": "College Green C",
+          "avgPtsFor": "21.0000000000000000",
+          "avgPtsAgainst": "10.5000000000000000",
+          "gamesWon": "4"
+        },
+        {
+          "name": "Ross  McLanachan",
+          "teamName": "College Green C",
+          "avgPtsFor": "20.8333333333333333",
+          "avgPtsAgainst": "17.3333333333333333",
+          "gamesWon": "4"
+        },
+        {
+          "name": "Tom  Davis",
+          "teamName": "College Green C",
+          "avgPtsFor": "20.1666666666666667",
+          "avgPtsAgainst": "17.8333333333333333",
+          "gamesWon": "4"
+        },
+        {
+          "name": "Dave Haigh",
+          "teamName": "College Green C",
+          "avgPtsFor": "20.0000000000000000",
+          "avgPtsAgainst": "19.5000000000000000",
+          "gamesWon": "2"
+        },
+        {
+          "name": "Mohsin  Raza",
+          "teamName": "Dome B",
+          "avgPtsFor": "19.5000000000000000",
+          "avgPtsAgainst": "20.0000000000000000",
+          "gamesWon": "2"
+        },
+        {
+          "name": "Prodip  Howlader",
+          "teamName": "Dome B",
+          "avgPtsFor": "18.0000000000000000",
+          "avgPtsAgainst": "20.1666666666666667",
+          "gamesWon": "2"
+        },
+        {
+          "name": "Usman Aslam",
+          "teamName": "Dome B",
+          "avgPtsFor": "17.1666666666666667",
+          "avgPtsAgainst": "20.8333333333333333",
+          "gamesWon": "2"
+        },
+        {
+          "name": "Ana  Luketic",
+          "teamName": "Dome B",
+          "avgPtsFor": "10.2500000000000000",
+          "avgPtsAgainst": "21.0000000000000000",
+          "gamesWon": "0"
+        },
+        {
+          "name": "Pauline Dunphy",
+          "teamName": "Dome B",
+          "avgPtsFor": "10.5000000000000000",
+          "avgPtsAgainst": "21.0000000000000000",
+          "gamesWon": "0"
+        }
+      ]
+    },
+    {
+      "label": "aero",
+      "args": [
+        6163
+      ],
+      "result": [
+        {
+          "name": "Rob Wakefield",
+          "teamName": "Aerospace A",
+          "avgPtsFor": "11.0000000000000000",
+          "avgPtsAgainst": "20.5000000000000000",
+          "gamesWon": "1"
+        },
+        {
+          "name": "Myles Malloy-Sherratt",
+          "teamName": "Aerospace A",
+          "avgPtsFor": "15.0000000000000000",
+          "avgPtsAgainst": "20.6666666666666667",
+          "gamesWon": "1"
+        },
+        {
+          "name": "Alison Cosadinos",
+          "teamName": "Aerospace A",
+          "avgPtsFor": "19.7500000000000000",
+          "avgPtsAgainst": "21.0000000000000000",
+          "gamesWon": "1"
+        },
+        {
+          "name": "Jon Smith",
+          "teamName": "Aerospace A",
+          "avgPtsFor": "15.0000000000000000",
+          "avgPtsAgainst": "21.0000000000000000",
+          "gamesWon": "1"
+        },
+        {
+          "name": "Jo Hilliard",
+          "teamName": "Aerospace A",
+          "avgPtsFor": "15.7500000000000000",
+          "avgPtsAgainst": "21.0000000000000000",
+          "gamesWon": "0"
+        },
+        {
+          "name": "Alvin  Chew",
+          "teamName": "Featherforce A",
+          "avgPtsFor": "20.6666666666666667",
+          "avgPtsAgainst": "15.0000000000000000",
+          "gamesWon": "5"
+        },
+        {
+          "name": "Jetmond  Ma",
+          "teamName": "Featherforce A",
+          "avgPtsFor": "21.0000000000000000",
+          "avgPtsAgainst": "15.0000000000000000",
+          "gamesWon": "5"
+        },
+        {
+          "name": "Charu  Kayan",
+          "teamName": "Featherforce A",
+          "avgPtsFor": "21.0000000000000000",
+          "avgPtsAgainst": "15.7500000000000000",
+          "gamesWon": "4"
+        },
+        {
+          "name": "Ryan  Tai",
+          "teamName": "Featherforce A",
+          "avgPtsFor": "20.5000000000000000",
+          "avgPtsAgainst": "11.0000000000000000",
+          "gamesWon": "3"
+        },
+        {
+          "name": "Winky  Lam",
+          "teamName": "Featherforce A",
+          "avgPtsFor": "21.0000000000000000",
+          "avgPtsAgainst": "19.7500000000000000",
+          "gamesWon": "3"
+        }
+      ]
+    },
+    {
+      "label": "string-id",
+      "args": [
+        "6550"
+      ],
+      "result": [
+        {
+          "name": "Julia  Davis",
+          "teamName": "Disley A",
+          "avgPtsFor": "18.8333333333333333",
+          "avgPtsAgainst": "16.8333333333333333",
+          "gamesWon": "4"
+        },
+        {
+          "name": "Catherine Tann",
+          "teamName": "Disley A",
+          "avgPtsFor": "16.8333333333333333",
+          "avgPtsAgainst": "18.8333333333333333",
+          "gamesWon": "2"
+        },
+        {
+          "name": "Natalie Clemmit",
+          "teamName": "Disley A",
+          "avgPtsFor": "16.0000000000000000",
+          "avgPtsAgainst": "19.0000000000000000",
+          "gamesWon": "2"
+        },
+        {
+          "name": "Gary Worsley",
+          "teamName": "Disley A",
+          "avgPtsFor": "7.6666666666666667",
+          "avgPtsAgainst": "21.0000000000000000",
+          "gamesWon": "0"
+        },
+        {
+          "name": "Jon Paul",
+          "teamName": "Disley A",
+          "avgPtsFor": "11.1666666666666667",
+          "avgPtsAgainst": "21.6666666666666667",
+          "gamesWon": "0"
+        },
+        {
+          "name": "Nathan Marshall",
+          "teamName": "Disley A",
+          "avgPtsFor": "12.5000000000000000",
+          "avgPtsAgainst": "21.6666666666666667",
+          "gamesWon": "0"
+        },
+        {
+          "name": "Sam Roe",
+          "teamName": "Manor A",
+          "avgPtsFor": "21.0000000000000000",
+          "avgPtsAgainst": "8.6666666666666667",
+          "gamesWon": "6"
+        },
+        {
+          "name": "Rob Elliot",
+          "teamName": "Manor A",
+          "avgPtsFor": "21.6666666666666667",
+          "avgPtsAgainst": "10.1666666666666667",
+          "gamesWon": "6"
+        },
+        {
+          "name": "Gareth Moorhouse",
+          "teamName": "Manor A",
+          "avgPtsFor": "21.6666666666666667",
+          "avgPtsAgainst": "12.5000000000000000",
+          "gamesWon": "6"
+        },
+        {
+          "name": "Holly Legnar (nee Robinson)",
+          "teamName": "Manor A",
+          "avgPtsFor": "18.8333333333333333",
+          "avgPtsAgainst": "16.1666666666666667",
+          "gamesWon": "4"
+        },
+        {
+          "name": "Hazel Baron (Robinson)",
+          "teamName": "Manor A",
+          "avgPtsFor": "19.0000000000000000",
+          "avgPtsAgainst": "17.0000000000000000",
+          "gamesWon": "4"
+        },
+        {
+          "name": "Jo Woolley",
+          "teamName": "Manor A",
+          "avgPtsFor": "16.8333333333333333",
+          "avgPtsAgainst": "18.5000000000000000",
+          "gamesWon": "2"
+        }
+      ]
+    },
+    {
+      "label": "none",
+      "args": [
+        999999
+      ],
+      "result": []
+    }
+  ]
+}

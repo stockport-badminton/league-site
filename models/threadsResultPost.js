@@ -2,22 +2,17 @@
 // Published results waiting for Threads. See migrations/021_threads_result_post.sql for the
 // states and why this is a queue rather than a call inside the publish request.
 
-const db = require('../db_connect.js');
 const { kysely } = require('../db');
-
-// REARCH-01: everything here is on the typed query layer except `enqueue`, which runs
-// inside the publish request (scorecardController, after the result commits). The brief
-// keeps the publish path for the off-season.
 
 /** Queue a fixture's result. A fixture already queued, in any state, is left alone. */
 /** @param {number} fixtureId */
 exports.enqueue = async function(fixtureId) {
-  const conn = await db.otherConnect();
-  const [rows] = await conn.query(
-    `INSERT INTO threads_result_post (fixture_id) VALUES (?)
-     ON CONFLICT (fixture_id) DO NOTHING
-     RETURNING id`, [fixtureId]);
-  return rows[0] || null;
+  const row = await kysely.insertInto('threads_result_post')
+    .values({ fixture_id: fixtureId })
+    .onConflict(oc => oc.column('fixture_id').doNothing())
+    .returning('id')
+    .executeTakeFirst();
+  return row || null;
 };
 
 /**

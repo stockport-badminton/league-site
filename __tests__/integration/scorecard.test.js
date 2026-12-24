@@ -65,6 +65,7 @@ jest.mock('../../utils/ses', () => ({
 jest.mock('../../db_connect', () => {
   const state = {
     __lastTransactionConn: null,
+    __lastTransactionTrx: null,
     __rolledBack: false,
     connect: jest.fn(),
     sessionPool: () => ({ query: () => Promise.resolve({ rows: [] }) }),
@@ -74,9 +75,13 @@ jest.mock('../../db_connect', () => {
     isObject: obj => obj === Object(obj),
     withTransaction: jest.fn(async fn => {
       const conn = { query: jest.fn(() => Promise.resolve([[]])) };
+      // The query builder over the same connection (db_connect's bridge). A converted model
+      // takes this one; an unconverted one takes conn.
+      const trx = { transactionOf: conn };
       state.__lastTransactionConn = conn;
+      state.__lastTransactionTrx = trx;
       try {
-        const out = await fn(conn);
+        const out = await fn(conn, trx);
         state.__rolledBack = false;
         return out;
       } catch (err) {
@@ -938,10 +943,10 @@ describe('POST /scorecard-beta', () => {
       await request(app).post('/scorecard-beta').send(validScorecard());
 
       expect(db.withTransaction).toHaveBeenCalledTimes(1);
-      // Both writes received the transaction's connection, not a fresh one.
-      const conn = db.__lastTransactionConn;
-      expect(Fixture.updateById).toHaveBeenCalledWith(expect.anything(), 99, conn);
-      expect(Game.createBatch).toHaveBeenCalledWith(expect.anything(), conn);
+      // Both writes received the transaction (its connection, or its query builder on that
+      // connection), not a fresh one.
+      expect(Fixture.updateById).toHaveBeenCalledWith(expect.anything(), 99, db.__lastTransactionConn);
+      expect(Game.createBatch).toHaveBeenCalledWith(expect.anything(), db.__lastTransactionTrx);
     });
 
     it('does not record the result when the games cannot be written', async () => {
