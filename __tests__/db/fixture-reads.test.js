@@ -142,3 +142,24 @@ describe('getupComing', () => {
     expect(ids).toEqual([960001]);
   });
 });
+
+// The weekly video's read (REARCH-01 step 3: it was the controller's own string query).
+describe('getResultsBetween', () => {
+  it('returns completed and conceded fixtures inside the window, both ends included, with names', async () => {
+    const [h, a] = await run(`SELECT t.id, t.name, d.name AS division FROM team t
+      JOIN division d ON d.id = t.division WHERE t.withdrawn IS NULL ORDER BY t.id LIMIT 2`);
+    const from = new Date('2031-03-02T00:00:00Z'), to = new Date('2031-03-09T00:00:00Z');
+    const rows = [
+      [960101, from, 'complete'], [960102, '2031-03-05', 'conceded'], [960103, to, 'complete'],
+      [960104, '2031-03-05', 'outstanding'], [960105, '2031-03-05', 'void'],
+      [960106, '2031-03-01', 'complete'], [960107, '2031-03-10', 'complete'],
+    ];
+    for (const [id, date, status] of rows) {
+      await run(`INSERT INTO fixture (id, date, "homeTeam", "awayTeam", status, "homeScore", "awayScore")
+        VALUES (?, ?, ?, ?, ?, 10, 8)`, [id, date, h.id, a.id, status]);
+    }
+    const got = (await Fixture.getResultsBetween(from, to)).filter(r => r.id >= 960101 && r.id <= 960107);
+    expect(got.map(r => r.id)).toEqual([960101, 960102, 960103]);
+    expect(got[0]).toMatchObject({ homeTeam: h.name, awayTeam: a.name, homeScore: 10, awayScore: 8, division: h.division });
+  });
+});

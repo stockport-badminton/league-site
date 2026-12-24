@@ -119,3 +119,30 @@ describe('game writes', () => {
   });
 });
 
+
+// /dev/elo-raw's read (REARCH-01 step 3: it was the controller's own string query).
+describe('getEloHistory', () => {
+  it("returns each of a player's games oldest first, with the slot they filled and its ratings", async () => {
+    const [g] = await run(`SELECT g.id, g.fixture, g."awayPlayer1" AS p FROM game g
+      WHERE g."awayPlayer1" IS NOT NULL ORDER BY g.id LIMIT 1`);
+    await run('UPDATE game SET "awayPlayer1Start" = 1601, "awayPlayer1End" = 1612 WHERE id = ?', [g.id]);
+
+    const rows = await Game.getEloHistory(g.p);
+    expect(rows.find(r => r.gameId === g.id)).toMatchObject(
+      { fixtureId: g.fixture, slot: 'awayPlayer1', startVal: 1601, endVal: 1612 });
+
+    const [{ n }] = await run(`SELECT count(*)::int AS n FROM game WHERE ? IN
+      ("homePlayer1", "homePlayer2", "awayPlayer1", "awayPlayer2")`, [g.p]);
+    expect(rows).toHaveLength(n);
+    for (const r of rows) {
+      const [slot] = await run('SELECT "homePlayer1", "homePlayer2", "awayPlayer1", "awayPlayer2" FROM game WHERE id = ?', [r.gameId]);
+      expect(slot[r.slot]).toBe(g.p);
+    }
+    const order = rows.map(r => [new Date(r.date).getTime(), r.gameId]);
+    expect(order).toEqual([...order].sort((a, b) => a[0] - b[0] || a[1] - b[1]));
+  });
+
+  it('returns nothing for a player with no games', async () => {
+    expect(await Game.getEloHistory(999999)).toEqual([]);
+  });
+});

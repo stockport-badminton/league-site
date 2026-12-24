@@ -658,35 +658,7 @@ exports.player_stats_debug = async function(req, res, next) {
 exports.player_elo_raw = async function(req, res, next) {
   try {
     const playerId = parseInt(req.params.playerId, 10)
-    const db = require('../db_connect')
-    const [rows] = await (await db.otherConnect()).query(`
-      SELECT
-        fixture.date,
-        game.id AS "gameId",
-        game.fixture AS "fixtureId",
-        CASE
-          WHEN game."homePlayer1" = ? THEN 'homePlayer1'
-          WHEN game."homePlayer2" = ? THEN 'homePlayer2'
-          WHEN game."awayPlayer1" = ? THEN 'awayPlayer1'
-          WHEN game."awayPlayer2" = ? THEN 'awayPlayer2'
-        END AS slot,
-        CASE
-          WHEN game."homePlayer1" = ? THEN game."homePlayer1Start"
-          WHEN game."homePlayer2" = ? THEN game."homePlayer2Start"
-          WHEN game."awayPlayer1" = ? THEN game."awayPlayer1Start"
-          WHEN game."awayPlayer2" = ? THEN game."awayPlayer2Start"
-        END AS "startVal",
-        CASE
-          WHEN game."homePlayer1" = ? THEN game."homePlayer1End"
-          WHEN game."homePlayer2" = ? THEN game."homePlayer2End"
-          WHEN game."awayPlayer1" = ? THEN game."awayPlayer1End"
-          WHEN game."awayPlayer2" = ? THEN game."awayPlayer2End"
-        END AS "endVal"
-      FROM game
-      JOIN fixture ON game.fixture = fixture.id
-      WHERE game."homePlayer1" = ? OR game."homePlayer2" = ? OR game."awayPlayer1" = ? OR game."awayPlayer2" = ?
-      ORDER BY fixture.date ASC, game.id ASC
-    `, Array(16).fill(playerId))
+    const rows = await Game.getEloHistory(playerId)
 
     // Flag places where startVal doesn't match previous game's endVal
     let prevEnd = null

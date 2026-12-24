@@ -101,7 +101,7 @@ rest of it lands.
 | [REARCH-06](done/REARCH-06-config-schema.md) | Environment variables declared in one place | S | **Done** 26 Oct 2026 |
 | [REARCH-07](REARCH-07-frontend-build.md) | Inline scripts out, a bundler for shared code | M | Wizard off-season; other pages in-season OK |
 | [REARCH-08](done/REARCH-08-real-database-tests.md) | Tests that run against a real Postgres | M | **Done** 25 Oct 2026 |
-| [REARCH-09](REARCH-09-small-defaults.md) | Small defaults: session user, logging, draft tokens | S each | Mixed; see the package |
+| [REARCH-09](done/REARCH-09-small-defaults.md) | Small defaults: session user, logging, draft tokens | S each | **Done** 24 Dec 2026 (B and C 26 Oct, A 24 Dec). **One step left:** remove `upgrade()`'s old-session branch in `utils/sessionUser.js` and its tests after 1 Jan 2027 |
 
 ## Dependencies
 
@@ -146,7 +146,7 @@ two packages own the same file, the later one rebases on the earlier.
 |---|---|
 | Nov 2026 – Feb 2027 (in-season) | REARCH-06, REARCH-08 harness, REARCH-04 steps 1–2, REARCH-01 infrastructure and the first small models |
 | Feb – Apr 2027 (in-season) | REARCH-01 bulk conversion; REARCH-02 additive steps (history tables, backfill, read switch) |
-| May – Aug 2027 (off-season) | REARCH-03 drafts, REARCH-05, REARCH-07 wizard, REARCH-09 session user. **June/July: the rollover, by `tools/season-archive.js`** |
+| May – Aug 2027 (off-season) | REARCH-03 drafts, REARCH-05, REARCH-07 wizard. **June/July: the rollover, by `tools/season-archive.js`** |
 | Sep 2027 | 2027/28 starts on the new shape. Archive tables dropped after a season of being unread |
 
 ## What was considered and left out

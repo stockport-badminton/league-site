@@ -354,17 +354,7 @@ exports.generateWeeklyVideo = async function(req, res, next) {
  */
 async function queryFixturesWithResults(startDate, endDate) {
   try {
-    const [results] = await (await require('../db_connect').otherConnect()).query(`
-      SELECT
-        f.id, f.date, ht.name as "homeTeam", at.name as "awayTeam", f."homeScore", f."awayScore", d.name as "division"
-      FROM fixture f
-      LEFT JOIN team ht ON f."homeTeam" = ht.id
-      LEFT JOIN team at ON f."awayTeam" = at.id
-      LEFT JOIN division d ON ht."division" = d.id
-      WHERE f.date >= ? AND f.date <= ? AND f.status IN ('complete', 'conceded')
-      ORDER BY f.date
-    `, [startDate, endDate]);
-    return results || [];
+    return await require('../models/fixture').getResultsBetween(startDate, endDate);
   } catch (err) {
     log.error({ err }, 'queryFixturesWithResults error');
     throw err;

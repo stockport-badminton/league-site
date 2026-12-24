@@ -511,14 +511,18 @@ function withKey(check) {
   return check.sql.replace(/current_setting\('app\.pi_key', true\)/g, `'${key.replace(/'/g, "''")}'`);
 }
 
-exports.runAll = async function(conn) {
+// Straight to the pg pool, not through db_connect's MySQL-shaped wrapper (REARCH-01 step 3
+// removes it): the checks are whole statements with no placeholders, so there is nothing
+// for the wrapper's `?` conversion to do.
+exports.runAll = async function() {
+  const pool = require('../../db_connect').pool();
   const out = [];
   for (const check of CHECKS) {
     try {
       // Most checks are a SELECT. One asks something the database cannot answer and
       // brings its own `run()` — see dmarc-unauthenticated-senders. Both shapes return
       // the same {name, description, severity, rows}, so every consumer is unaffected.
-      const rows = check.run ? await check.run() : (await conn.query(withKey(check)))[0];
+      const rows = check.run ? await check.run() : (await pool.query(withKey(check))).rows;
       out.push({ name: check.name, description: check.description, severity: check.severity, rows });
     } catch (err) {
       out.push({ name: check.name, description: check.description, severity: check.severity,

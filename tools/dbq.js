@@ -123,7 +123,7 @@ async function main() {
       process.exit(0);
     }
     if (rest[1] === 'all') {
-      const results = await checks.runAll(conn);
+      const results = await checks.runAll();
       if (json) { console.log(JSON.stringify(results, null, 2)); process.exit(0); }
       results.forEach(r => {
         const flag = r.rows.length ? '!' : '·';

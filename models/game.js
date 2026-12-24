@@ -227,6 +227,38 @@ exports.getSeasonGamesOrdered = async function(seasonName) {
     .execute()
 }
 
+// Every game a player played, oldest first, with the rating they went in and came out
+// with in whichever slot they filled: the raw chain the /dev/elo-raw diagnostic checks
+// for breaks. The values are returned as stored, uncast, as the string query did.
+/** @param {number} playerId */
+exports.getEloHistory = async function(playerId) {
+  return kysely.selectFrom('game')
+    .innerJoin('fixture', 'game.fixture', 'fixture.id')
+    .select(eb => ['fixture.date', 'game.id as gameId', 'game.fixture as fixtureId',
+      eb.case()
+        .when('game.homePlayer1', '=', playerId).then('homePlayer1')
+        .when('game.homePlayer2', '=', playerId).then('homePlayer2')
+        .when('game.awayPlayer1', '=', playerId).then('awayPlayer1')
+        .when('game.awayPlayer2', '=', playerId).then('awayPlayer2')
+        .end().as('slot'),
+      eb.case()
+        .when('game.homePlayer1', '=', playerId).then(eb.ref('game.homePlayer1Start'))
+        .when('game.homePlayer2', '=', playerId).then(eb.ref('game.homePlayer2Start'))
+        .when('game.awayPlayer1', '=', playerId).then(eb.ref('game.awayPlayer1Start'))
+        .when('game.awayPlayer2', '=', playerId).then(eb.ref('game.awayPlayer2Start'))
+        .end().as('startVal'),
+      eb.case()
+        .when('game.homePlayer1', '=', playerId).then(eb.ref('game.homePlayer1End'))
+        .when('game.homePlayer2', '=', playerId).then(eb.ref('game.homePlayer2End'))
+        .when('game.awayPlayer1', '=', playerId).then(eb.ref('game.awayPlayer1End'))
+        .when('game.awayPlayer2', '=', playerId).then(eb.ref('game.awayPlayer2End'))
+        .end().as('endVal')])
+    .where(eb => eb.or([eb('game.homePlayer1', '=', playerId), eb('game.homePlayer2', '=', playerId),
+      eb('game.awayPlayer1', '=', playerId), eb('game.awayPlayer2', '=', playerId)]))
+    .orderBy('fixture.date', 'asc').orderBy('game.id', 'asc')
+    .execute()
+}
+
 // Zeros out ELO start/end values across every game in the DB. Used before a
 // full backfill so no stale values from previous runs influence new calculations.
 exports.resetAllElo = async function() {

@@ -31,7 +31,6 @@
 const config = require('../config');
 const log = require('../utils/log');
 const ejs = require('ejs');
-const db = require('../db_connect.js');
 const checks = require('../tools/audit/checks');
 const { buildDigest } = require('../utils/auditDigest');
 const { absoluteUrl } = require('../utils/canonical');
@@ -78,8 +77,7 @@ const requireAuditCaller = requireCronCaller({
 // ---------------------------------------------------------------------------
 
 async function buildReport(opts = {}) {
-  const conn = await db.otherConnect();
-  const results = await checks.runAll(conn);
+  const results = await checks.runAll();
   const digest = buildDigest(results);
   const html = await ejs.renderFile(VIEW, {
     digest,

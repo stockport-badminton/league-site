@@ -182,6 +182,23 @@ exports.getRecent = async function() {
     .execute()
 }
 
+// The week's results for the weekly video: completed and conceded fixtures between two
+// moments, inclusive, with names rather than ids. LEFT JOINs because a frame for a fixture
+// whose team or division is missing is still a frame.
+/** @param {Date} from @param {Date} to */
+exports.getResultsBetween = async function(from, to) {
+  return kysely.selectFrom('fixture as f')
+    .leftJoin('team as ht', 'f.homeTeam', 'ht.id')
+    .leftJoin('team as at', 'f.awayTeam', 'at.id')
+    .leftJoin('division as d', 'ht.division', 'd.id')
+    .select(['f.id', 'f.date', 'ht.name as homeTeam', 'at.name as awayTeam', 'f.homeScore', 'f.awayScore',
+      'd.name as division'])
+    .where('f.date', '>=', from).where('f.date', '<=', to)
+    .where('f.status', 'in', ['complete', 'conceded'])
+    .orderBy('f.date')
+    .execute()
+}
+
 // The ORDER BY is inside the derived table, as it always was, so rows sharing a date come
 // back in the order they did.
 exports.getOutstandingScorecards = async function() {

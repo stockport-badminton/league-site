@@ -59,3 +59,15 @@ describe('orphan-drafts', () => {
     expect(await orphans([id])).toEqual([]);
   });
 });
+
+// The weekly digest and `dbq --check all` call runAll with no connection: it reads the
+// pool directly rather than through db_connect's wrapper (REARCH-01 step 3).
+describe('runAll', () => {
+  it('runs every SQL check without a connection being handed in', async () => {
+    const results = await checks.runAll();
+    expect(results.map(r => r.name)).toEqual(checks.all().map(c => c.name));
+    // Only the SQL ones: a check that brings its own run() reads S3, not the database.
+    const sqlChecks = new Set(checks.all().map(c => checks.get(c.name)).filter(c => !c.run).map(c => c.name));
+    expect(results.filter(r => sqlChecks.has(r.name) && r.error)).toEqual([]);
+  });
+});

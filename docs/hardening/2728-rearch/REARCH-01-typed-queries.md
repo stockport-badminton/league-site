@@ -100,11 +100,17 @@ with its branches in `getFixtureDetails`. The snapshot pair predates that, so it
 `eloSetting` cases now differ (rows instead of the error, `type` being ignored); the
 other 17 are unchanged.
 
-**What step 3 still has to clear outside `models/`** — the wrapper's last callers:
-`utils/eloChain.js` (the advisory lock and its read of the chain's games, on `conn` inside
-the re-rate transaction; its unit test fakes `conn.query`, so it needs a database test
-first), `controllers/playerController.js:740`, `controllers/auditController.js:81` and
-`controllers/socialVideoController.js:357`.
+**What step 3 still has to clear outside `models/`** — the wrapper's last caller in app
+code: `utils/eloChain.js` (the advisory lock and its read of the chain's games, on `conn`
+inside the re-rate transaction; its unit test fakes `conn.query`, so it needs a database
+test first). It is on the publish path: convert it after the first publishes of January
+2027 have gone through. The three controllers were cleared on 24 Dec 2026: `/dev/elo-raw`
+reads `game.getEloHistory`, the weekly video `fixture.getResultsBetween` (both typed,
+both identical to the string queries on the local database: 3,870 rows over 41 players,
+230 over 31 weeks), and the audit digest's `checks.runAll()` reads the pg pool directly —
+its checks are whole SQL statements by design (`dbq --check` prints them), with nothing
+for the wrapper to convert. `tools/` and the tests' `run` helpers still use
+`otherConnect()`; step 3 decides whether it survives as a thin raw-SQL helper for them.
 
 Was **left on the wrapper for the off-season, because the publish request calls them**:
 

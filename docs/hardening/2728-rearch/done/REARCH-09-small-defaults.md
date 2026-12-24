@@ -1,5 +1,8 @@
 # REARCH-09 — small defaults: the session user, logging, the tokenless-draft clause
 
+**Status: done.** B and C on 26 Oct 2026, A on 24 Dec 2026. Moved to `done/` on 24 Dec
+with one follow-up open: Part A's `upgrade()` shim comes out after 1 Jan 2027 (below).
+
 **Size:** S each · **Window:** per part, below
 **Blocked by:** nothing. Part A conflicts with REARCH-06 on `app.js` (sequence them).
 **Owns:** A — `passport.serializeUser`/`deserializeUser` and the login enrichment in
