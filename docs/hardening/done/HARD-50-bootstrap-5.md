@@ -28,7 +28,8 @@ followed it.
 > (their `CEILING` lines in the guard), plus their `close` buttons and `<select>`s. REARCH-07
 > step 4 then rewrites markup that already uses Bootstrap 5 names.
 
-> **Cutover done 23 Dec 2026** (steps 1, 4, 5, 6 and 7; not yet deployed). Bootstrap 5.3.9's
+> **Done. Cutover 23 Dec 2026, live 24 Dec 00:21** (ca85738 and the navbar fix 841fe84,
+> revision league-site-00467-jgz; steps 1, 4, 5, 6 and 7). Bootstrap 5.3.9's
 > css and its JS bundle (Popper 2 inside) replace 4.6.2 and popper.js v1, which is
 > gone from `package.json` (`@popperjs/core` arrives only as Bootstrap's peer dependency and is
 > not served). A codemod deleted the Bootstrap 4 half of every pair; `<select>`s are
@@ -68,8 +69,26 @@ followed it.
 > them 1272–1280px Windows laptops. Also seen: `roster-edit.spec.js` "the row menu opens
 > upwards…" fails locally on master too.
 >
-> Still to do: deploy, then the brief's live checks — a draft filed through the real wizard
-> (the live-scorecard demo flow), a look at the scorecard pages on a phone — before 5 Jan.
+> **How it was checked, 24 Dec.** The live checks planned above were replaced, deliberately: no
+> draft was filed on production. The cutover changed no form field name or id and nothing on the
+> server, so a real draft would have proved little about the server and used up a real fixture's
+> card. Instead:
+> - production, after the deploy: Bootstrap 5.3.9 and the bundle on every page, no popper, the
+>   navbar 56px over 56px of room on a phone and at 1272px, nothing scrolling sideways, no 5xx
+>   or client-error lines from the new revision;
+> - locally with the allowlist **enforced**, as production has it (`e2e/server-env.js` deletes
+>   `CSP_ENFORCE`, so a second `-r` preload set it back; an env var alone does nothing): the
+>   whole e2e suite in Chromium (161 pass) and in WebKit (159 pass), and a
+>   `securitypolicyviolation` listener on ten pages with their modals and menus open, both
+>   engines, iPhone profile in WebKit: no violations. The listener was proved by a blocked
+>   script (an image does not do it: `img-src` allows any https host);
+> - WebKit's three failures were none of the pages': "the row menu opens upwards" (fails on
+>   master too), "a touch drag reorders the list" (needs CDP, Chromium only), and the
+>   read-only guard's beacon test (WebKit posts the CSP report for the test's own blocked
+>   fetch as a page request).
+>
+> Not covered: real iOS touch. The last net is the client-error log after the first match
+> nights, 5–6 Jan 2027.
 
 ## Why
 
