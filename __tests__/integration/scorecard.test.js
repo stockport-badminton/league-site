@@ -75,8 +75,8 @@ jest.mock('../../db_connect', () => {
     isObject: obj => obj === Object(obj),
     withTransaction: jest.fn(async fn => {
       const conn = { query: jest.fn(() => Promise.resolve([[]])) };
-      // The query builder over the same connection (db_connect's bridge). A converted model
-      // takes this one; an unconverted one takes conn.
+      // The query builder over the same connection (db_connect's bridge), which the
+      // converted models take.
       const trx = { transactionOf: conn };
       state.__lastTransactionConn = conn;
       state.__lastTransactionTrx = trx;
@@ -943,9 +943,9 @@ describe('POST /scorecard-beta', () => {
       await request(app).post('/scorecard-beta').send(validScorecard());
 
       expect(db.withTransaction).toHaveBeenCalledTimes(1);
-      // Both writes received the transaction (its connection, or its query builder on that
-      // connection), not a fresh one.
-      expect(Fixture.updateById).toHaveBeenCalledWith(expect.anything(), 99, db.__lastTransactionConn);
+      // Both writes received the transaction's query builder (on its connection), not the
+      // module-wide one, which would run them outside it.
+      expect(Fixture.updateById).toHaveBeenCalledWith(expect.anything(), 99, db.__lastTransactionTrx);
       expect(Game.createBatch).toHaveBeenCalledWith(expect.anything(), db.__lastTransactionTrx);
     });
 

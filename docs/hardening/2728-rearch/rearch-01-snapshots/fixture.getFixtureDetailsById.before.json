@@ -1,0 +1,90 @@
+{
+  "function": "fixture.getFixtureDetailsById",
+  "database": "sdbl",
+  "taken": "2026-12-24T10:05:02.005Z",
+  "cases": [
+    {
+      "label": "complete",
+      "args": [
+        6550
+      ],
+      "result": [
+        {
+          "fixtureid": 6550,
+          "date": {
+            "$date": "2026-05-04T22:00:00.000Z"
+          },
+          "homeTeam": "Manor A",
+          "awayTeam": "Disley A",
+          "status": "complete",
+          "homeScore": 14,
+          "awayScore": 4
+        }
+      ]
+    },
+    {
+      "label": "rearranged",
+      "args": [
+        6007
+      ],
+      "result": [
+        {
+          "fixtureid": 6007,
+          "date": {
+            "$date": "2025-03-30T00:00:00.000Z"
+          },
+          "homeTeam": "Syddal Park B",
+          "awayTeam": "Shell B",
+          "status": "rearranged",
+          "homeScore": null,
+          "awayScore": null
+        }
+      ]
+    },
+    {
+      "label": "old",
+      "args": [
+        700
+      ],
+      "result": [
+        {
+          "fixtureid": 700,
+          "date": {
+            "$date": "2020-02-19T00:00:00.000Z"
+          },
+          "homeTeam": "Remnants A",
+          "awayTeam": "Racketeers A",
+          "status": "rearranged",
+          "homeScore": null,
+          "awayScore": null
+        }
+      ]
+    },
+    {
+      "label": "string",
+      "args": [
+        "6574"
+      ],
+      "result": [
+        {
+          "fixtureid": 6574,
+          "date": {
+            "$date": "2026-05-06T22:00:00.000Z"
+          },
+          "homeTeam": "College Green C",
+          "awayTeam": "Dome B",
+          "status": "complete",
+          "homeScore": 15,
+          "awayScore": 3
+        }
+      ]
+    },
+    {
+      "label": "none",
+      "args": [
+        999999
+      ],
+      "result": []
+    }
+  ]
+}

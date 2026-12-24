@@ -1,0 +1,113 @@
+{
+ "current": [
+  {}
+ ],
+ "undef": [
+  null
+ ],
+ "season": [
+  {
+   "season": "20252026"
+  }
+ ],
+ "division": [
+  {
+   "season": "20252026",
+   "division": 9
+  }
+ ],
+ "divisionString": [
+  {
+   "season": "20252026",
+   "division": "9"
+  }
+ ],
+ "club": [
+  {
+   "season": "20252026",
+   "club": "Manor"
+  }
+ ],
+ "team": [
+  {
+   "season": "20252026",
+   "team": "Manor A"
+  }
+ ],
+ "clubAndDivision": [
+  {
+   "season": "20252026",
+   "club": "Manor",
+   "division": 9
+  }
+ ],
+ "status": [
+  {
+   "season": "20252026",
+   "status": "complete"
+  }
+ ],
+ "dates": [
+  {
+   "season": "20252026",
+   "startDate": "2025|11|01",
+   "endDate": "2026|02|01"
+  }
+ ],
+ "everything": [
+  {
+   "season": "20252026",
+   "division": 9,
+   "club": "Manor",
+   "team": "Manor A",
+   "status": "complete",
+   "startDate": "2025|09|01",
+   "endDate": "2026|06|01"
+  }
+ ],
+ "elo": [
+  {
+   "season": "20252026",
+   "type": "eloSetting"
+  }
+ ],
+ "eloOld": [
+  {
+   "season": "20182019",
+   "type": "eloSetting"
+  }
+ ],
+ "old": [
+  {
+   "season": "20182019"
+  }
+ ],
+ "old2": [
+  {
+   "season": "20192020",
+   "division": 9
+  }
+ ],
+ "malformed": [
+  {
+   "season": "2025 AS x"
+  }
+ ],
+ "badSpan": [
+  {
+   "season": "20252027"
+  }
+ ],
+ "currentNamed": [
+  {
+   "season": "20262027"
+  }
+ ],
+ "ignored": [
+  {
+   "season": "20252026",
+   "limit": 3,
+   "foo": "bar"
+  }
+ ]
+}

@@ -9,10 +9,10 @@ var seasonModel = require("./season");
 const { NO_TEAM_ID } = require('./roster');
 const SocialResultPost = require('./socialResultPost');
 
-// REARCH-01 is converting this file in batches; see the brief for which functions are on
-// the typed query layer and which wait for the off-season because the publish request
-// calls them.
+// REARCH-01: on the typed query layer (the publish path's functions converted 24 Dec
+// 2026). updateById takes a query builder `q` so the publish transaction can pass its `trx`.
 
+/** @typedef {import('kysely').RawBuilder<unknown>} Fragment */
 /** @typedef {import('kysely').RawBuilder<Date>} When */
 // Fixed moments the queries below compare fixture.date against. Written as SQL, because
 // they are computed by the database clock, as they always were.
@@ -35,11 +35,7 @@ const fullName = (eb, who) => eb.fn('concat', [eb.ref(`${who}.first_name`), sql.
 
 /** @param {any} fixtureId */
 exports.getScorecardById = async function(fixtureId) {
-  const [result] = await (await db.otherConnect()).query(
-    'SELECT * FROM scorecardstore WHERE id = ?',
-    fixtureId
-  )
-  return result
+  return kysely.selectFrom('scorecardstore').selectAll().where('id', '=', fixtureId).execute()
 }
 
 // Returns `[{ id }]` for the new draft — the caller needs it to build the
@@ -52,11 +48,7 @@ exports.getScorecardById = async function(fixtureId) {
 /** @param {any} fixtureObj */
 exports.createScorecard = async function(fixtureObj) {
   if (!db.isObject(fixtureObj)) throw new Error('not object')
-  const fields = Object.keys(fixtureObj).map(k => `"${k}"`).join(',')
-  const placeholders = Object.keys(fixtureObj).map(() => '?').join(',')
-  const sql = `INSERT INTO scorecardstore (${fields}) VALUES (${placeholders}) RETURNING id`
-  const [result] = await (await db.otherConnect()).query(sql, Object.values(fixtureObj))
-  return result
+  return kysely.insertInto('scorecardstore').values(/** @type {any} */ (definedOrNull(fixtureObj))).returning('id').execute()
 }
 
 // Mark every other draft for the same match as replaced by this one (HARD-17).
@@ -77,24 +69,21 @@ exports.createScorecard = async function(fixtureObj) {
 // use, deliberately: superseding the WRONG draft would hide a real scorecard, so the safe
 // direction to be wrong in is to supersede too few. A captain who also corrects the date
 // leaves two current drafts, which is the state we already live with.
-/** @param {any} newId @param {any} match @param {any} conn */
-exports.supersedeEarlierDrafts = async function(newId, match, conn) {
-  const c = conn || await db.otherConnect()
-  const [result] = await c.query(
-    `UPDATE scorecardstore SET "supersededBy" = ?
-      WHERE "homeTeam" = ? AND "awayTeam" = ? AND date = ? AND id <> ?`,
-    [newId, match.homeTeam, match.awayTeam, match.date, newId]
-  )
-  return result.affectedRows || 0
+/** @param {any} newId @param {any} match */
+exports.supersedeEarlierDrafts = async function(newId, match) {
+  const result = await kysely.updateTable('scorecardstore')
+    .set({ supersededBy: newId })
+    .where('homeTeam', '=', match.homeTeam).where('awayTeam', '=', match.awayTeam)
+    .where('date', '=', match.date).where('id', '<>', newId)
+    .executeTakeFirst()
+  return Number(result.numUpdatedRows)
 }
 
 // Is this draft still the current one for its match, and if not, which replaced it?
 /** @param {any} draftId */
 exports.getDraftSupersession = async function(draftId) {
-  const [rows] = await (await db.otherConnect()).query(
-    'SELECT id, "supersededBy" FROM scorecardstore WHERE id = ?', [draftId]
-  )
-  return rows[0] || null
+  const row = await kysely.selectFrom('scorecardstore').select(['id', 'supersededBy']).where('id', '=', draftId).executeTakeFirst()
+  return row || null
 }
 
 // Every player column on /fixture-players was blank, and so was Opposition.
@@ -122,21 +111,14 @@ exports.getDraftSupersession = async function(draftId) {
 //
 /** @param {any} fixtureObj */
 exports.getMatchPlayerOrderDetails = async function(fixtureObj) {
+  /** @type {Fragment[]} */
   const searchTerms = []
-  const sqlArray = []
-  if (fixtureObj.club) {
-    searchTerms.push('c.name = ?')
-    sqlArray.push(fixtureObj.club)
-  }
-  if (fixtureObj.team) {
-    searchTerms.push('c."teamName" = ?')
-    sqlArray.push(fixtureObj.team)
-  }
+  if (fixtureObj.club) searchTerms.push(/** @type {Fragment} */ (sql`c.name = ${fixtureObj.club}`))
+  if (fixtureObj.team) searchTerms.push(/** @type {Fragment} */ (sql`c."teamName" = ${fixtureObj.team}`))
   // The season's teams, clubs and players come from team_at / club_at / player_at, which
   // for the current season are the live tables.
   const seasonName = fixtureObj.season ? seasonModel.assertName(fixtureObj.season) : seasonModel.current()
-  searchTerms.push('season.name = ? AND c.date > season."startDate" AND c.date < season."endDate"')
-  sqlArray.push(seasonName)
+  searchTerms.push(/** @type {Fragment} */ (sql`season.name = ${seasonName} AND c.date > season."startDate" AND c.date < season."endDate"`))
 
   // Each player's rank and team as they were THAT season (HARD-48). The page flags a
   // player turning out for a team other than their own, and it used to compare against
@@ -163,31 +145,25 @@ exports.getMatchPlayerOrderDetails = async function(fixtureObj) {
   // nobody kept. A season whose history ranks fewer than half its registered players
   // keeps the live rank, as before, and still gets its team. History is frozen once its
   // season ends, so this cannot drift.
-  const conn = await db.otherConnect()
-  const [cover] = await conn.query(
-    `SELECT COUNT(*) FILTER (WHERE team IS NOT NULL) AS registered,
+  const coverQuery = /** @type {import('kysely').RawBuilder<{ registered: string, ranked: string }>} */ (sql`SELECT COUNT(*) FILTER (WHERE team IS NOT NULL) AS registered,
             COUNT(*) FILTER (WHERE team IS NOT NULL AND rank IS NOT NULL) AS ranked
-     FROM player_at WHERE season = ?`,
-    [seasonName]
-  )
-  const ranked = Number(cover[0].ranked) * 2 > Number(cover[0].registered)
+     FROM player_at WHERE season = ${seasonName}`)
+  const [cover] = (await coverQuery.execute(kysely)).rows
+  const ranked = Number(cover.ranked) * 2 > Number(cover.registered)
   const playerThen = ranked
-    ? 'SELECT id, team, rank, first_name, family_name FROM player_at WHERE season = ?'
-    : 'SELECT h.id, h.team, live.rank, h.first_name, h.family_name FROM player_at h LEFT JOIN player live ON live.id = h.id WHERE h.season = ?'
+    ? /** @type {Fragment} */ (sql`SELECT id, team, rank, first_name, family_name FROM player_at WHERE season = ${seasonName}`)
+    : /** @type {Fragment} */ (sql`SELECT h.id, h.team, live.rank, h.first_name, h.family_name FROM player_at h LEFT JOIN player live ON live.id = h.id WHERE h.season = ${seasonName}`)
 
-  const conditions = searchTerms.length > 0
-    ? ', season WHERE ' + searchTerms.join(' AND ')
-    : ''
-  const limit = fixtureObj.limit ? ` LIMIT ${fixtureObj.limit}` : ''
+  // Always at least the season term. The limit was pasted into the SQL as text; it is bound
+  // now (only scorecardController passes one, a constant 4).
+  const conditions = /** @type {Fragment} */ (sql`, season WHERE ${sql.join(searchTerms, /** @type {Fragment} */ (sql` AND `))}`)
+  const limit = fixtureObj.limit ? /** @type {Fragment} */ (sql` LIMIT ${fixtureObj.limit}`) : /** @type {Fragment} */ (sql``)
 
-  const [result] = await conn.query(
-    `WITH playerThen AS (${playerThen}),
-      teamThen AS (SELECT * FROM team_at WHERE season = ?),
-      clubThen AS (SELECT * FROM club_at WHERE season = ?)
-    SELECT c.* FROM (SELECT fixturePlayers.*, clubThen.name FROM (SELECT playerNames.id, playerNames.date, homeTeam.name as "teamName", homeTeam.id as teamId, homeTeam.club as clubId, awayTeam.name as "oppositionName", playerNames.Man1 AS "Man1", playerNames.Man1Rank AS "Man1Rank", Man1Team.name as "Man1TeamName", playerNames.Man2 AS "Man2", playerNames.Man2Rank AS "Man2Rank", Man2Team.name as "Man2TeamName", playerNames.Man3 AS "Man3", playerNames.Man3Rank AS "Man3Rank", Man3Team.name as "Man3TeamName", playerNames.Lady1 AS "Lady1", playerNames.Lady1Rank AS "Lady1Rank", Lady1Team.name as "Lady1TeamName", playerNames.Lady2 AS "Lady2", playerNames.Lady2Rank AS "Lady2Rank", Lady2Team.name as "Lady2TeamName", playerNames.Lady3 AS "Lady3", playerNames.Lady3Rank AS "Lady3Rank", Lady3Team.name as "Lady3TeamName" FROM (SELECT fixture.id, fixture.date, fixture."homeTeam" AS team, fixture."awayTeam" AS opposition, CASE WHEN homeMan1.id IS NULL THEN CONCAT(homeMan1Season.first_name, ' ', homeMan1Season.family_name) ELSE CONCAT(homeMan1.first_name, ' ', homeMan1.family_name) END AS man1, CASE WHEN homeMan1Season.id IS NULL THEN homeMan1.rank ELSE homeMan1Season.rank END AS man1rank, CASE WHEN homeMan1Season.id IS NULL THEN homeMan1.team ELSE homeMan1Season.team END AS man1teamid, CASE WHEN homeMan2.id IS NULL THEN CONCAT(homeMan2Season.first_name, ' ', homeMan2Season.family_name) ELSE CONCAT(homeMan2.first_name, ' ', homeMan2.family_name) END AS man2, CASE WHEN homeMan2Season.id IS NULL THEN homeMan2.rank ELSE homeMan2Season.rank END AS man2rank, CASE WHEN homeMan2Season.id IS NULL THEN homeMan2.team ELSE homeMan2Season.team END AS man2teamid, CASE WHEN homeMan3.id IS NULL THEN CONCAT(homeMan3Season.first_name, ' ', homeMan3Season.family_name) ELSE CONCAT(homeMan3.first_name, ' ', homeMan3.family_name) END AS man3, CASE WHEN homeMan3Season.id IS NULL THEN homeMan3.rank ELSE homeMan3Season.rank END AS man3rank, CASE WHEN homeMan3Season.id IS NULL THEN homeMan3.team ELSE homeMan3Season.team END AS man3teamid, CASE WHEN homeLady1.id IS NULL THEN CONCAT(homeLady1Season.first_name, ' ', homeLady1Season.family_name) ELSE CONCAT(homeLady1.first_name, ' ', homeLady1.family_name) END AS lady1, CASE WHEN homeLady1Season.id IS NULL THEN homeLady1.rank ELSE homeLady1Season.rank END AS lady1rank, CASE WHEN homeLady1Season.id IS NULL THEN homeLady1.team ELSE homeLady1Season.team END AS lady1teamid, CASE WHEN homeLady2.id IS NULL THEN CONCAT(homeLady2Season.first_name, ' ', homeLady2Season.family_name) ELSE CONCAT(homeLady2.first_name, ' ', homeLady2.family_name) END AS lady2, CASE WHEN homeLady2Season.id IS NULL THEN homeLady2.rank ELSE homeLady2Season.rank END AS lady2rank, CASE WHEN homeLady2Season.id IS NULL THEN homeLady2.team ELSE homeLady2Season.team END AS lady2teamid, CASE WHEN homeLady3.id IS NULL THEN CONCAT(homeLady3Season.first_name, ' ', homeLady3Season.family_name) ELSE CONCAT(homeLady3.first_name, ' ', homeLady3.family_name) END AS lady3, CASE WHEN homeLady3Season.id IS NULL THEN homeLady3.rank ELSE homeLady3Season.rank END AS lady3rank, CASE WHEN homeLady3Season.id IS NULL THEN homeLady3.team ELSE homeLady3Season.team END AS lady3teamid FROM fixture LEFT JOIN player homeMan1 ON fixture."homeMan1" = homeMan1.id LEFT JOIN playerThen homeMan1Season ON homeMan1Season.id = fixture."homeMan1" LEFT JOIN player homeMan2 ON fixture."homeMan2" = homeMan2.id LEFT JOIN playerThen homeMan2Season ON homeMan2Season.id = fixture."homeMan2" LEFT JOIN player homeMan3 ON fixture."homeMan3" = homeMan3.id LEFT JOIN playerThen homeMan3Season ON homeMan3Season.id = fixture."homeMan3" LEFT JOIN player homeLady1 ON fixture."homeLady1" = homeLady1.id LEFT JOIN playerThen homeLady1Season ON homeLady1Season.id = fixture."homeLady1" LEFT JOIN player homeLady2 ON fixture."homeLady2" = homeLady2.id LEFT JOIN playerThen homeLady2Season ON homeLady2Season.id = fixture."homeLady2" LEFT JOIN player homeLady3 ON fixture."homeLady3" = homeLady3.id LEFT JOIN playerThen homeLady3Season ON homeLady3Season.id = fixture."homeLady3" WHERE (homeMan1.id IS NOT NULL OR homeMan1Season.id IS NOT NULL) AND (homeMan2.id IS NOT NULL OR homeMan2Season.id IS NOT NULL) AND (homeMan3.id IS NOT NULL OR homeMan3Season.id IS NOT NULL) AND (homeLady1.id IS NOT NULL OR homeLady1Season.id IS NOT NULL) AND (homeLady2.id IS NOT NULL OR homeLady2Season.id IS NOT NULL) AND (homeLady3.id IS NOT NULL OR homeLady3Season.id IS NOT NULL) UNION ALL SELECT fixture.id, fixture.date, fixture."awayTeam" AS team, fixture."homeTeam" AS opposition, CASE WHEN awayMan1.id IS NULL THEN CONCAT(awayMan1Season.first_name, ' ', awayMan1Season.family_name) ELSE CONCAT(awayMan1.first_name, ' ', awayMan1.family_name) END AS man1, CASE WHEN awayMan1Season.id IS NULL THEN awayMan1.rank ELSE awayMan1Season.rank END AS man1rank, CASE WHEN awayMan1Season.id IS NULL THEN awayMan1.team ELSE awayMan1Season.team END AS man1teamid, CASE WHEN awayMan2.id IS NULL THEN CONCAT(awayMan2Season.first_name, ' ', awayMan2Season.family_name) ELSE CONCAT(awayMan2.first_name, ' ', awayMan2.family_name) END AS man2, CASE WHEN awayMan2Season.id IS NULL THEN awayMan2.rank ELSE awayMan2Season.rank END AS man2rank, CASE WHEN awayMan2Season.id IS NULL THEN awayMan2.team ELSE awayMan2Season.team END AS man2teamid, CASE WHEN awayMan3.id IS NULL THEN CONCAT(awayMan3Season.first_name, ' ', awayMan3Season.family_name) ELSE CONCAT(awayMan3.first_name, ' ', awayMan3.family_name) END AS man3, CASE WHEN awayMan3Season.id IS NULL THEN awayMan3.rank ELSE awayMan3Season.rank END AS man3rank, CASE WHEN awayMan3Season.id IS NULL THEN awayMan3.team ELSE awayMan3Season.team END AS man3teamid, CASE WHEN awayLady1.id IS NULL THEN CONCAT(awayLady1Season.first_name, ' ', awayLady1Season.family_name) ELSE CONCAT(awayLady1.first_name, ' ', awayLady1.family_name) END AS lady1, CASE WHEN awayLady1Season.id IS NULL THEN awayLady1.rank ELSE awayLady1Season.rank END AS lady1rank, CASE WHEN awayLady1Season.id IS NULL THEN awayLady1.team ELSE awayLady1Season.team END AS lady1teamid, CASE WHEN awayLady2.id IS NULL THEN CONCAT(awayLady2Season.first_name, ' ', awayLady2Season.family_name) ELSE CONCAT(awayLady2.first_name, ' ', awayLady2.family_name) END AS lady2, CASE WHEN awayLady2Season.id IS NULL THEN awayLady2.rank ELSE awayLady2Season.rank END AS lady2rank, CASE WHEN awayLady2Season.id IS NULL THEN awayLady2.team ELSE awayLady2Season.team END AS lady2teamid, CASE WHEN awayLady3.id IS NULL THEN CONCAT(awayLady3Season.first_name, ' ', awayLady3Season.family_name) ELSE CONCAT(awayLady3.first_name, ' ', awayLady3.family_name) END AS lady3, CASE WHEN awayLady3Season.id IS NULL THEN awayLady3.rank ELSE awayLady3Season.rank END AS lady3rank, CASE WHEN awayLady3Season.id IS NULL THEN awayLady3.team ELSE awayLady3Season.team END AS lady3teamid FROM fixture LEFT JOIN player awayMan1 ON fixture."awayMan1" = awayMan1.id LEFT JOIN playerThen awayMan1Season ON awayMan1Season.id = fixture."awayMan1" LEFT JOIN player awayMan2 ON fixture."awayMan2" = awayMan2.id LEFT JOIN playerThen awayMan2Season ON awayMan2Season.id = fixture."awayMan2" LEFT JOIN player awayMan3 ON fixture."awayMan3" = awayMan3.id LEFT JOIN playerThen awayMan3Season ON awayMan3Season.id = fixture."awayMan3" LEFT JOIN player awayLady1 ON fixture."awayLady1" = awayLady1.id LEFT JOIN playerThen awayLady1Season ON awayLady1Season.id = fixture."awayLady1" LEFT JOIN player awayLady2 ON fixture."awayLady2" = awayLady2.id LEFT JOIN playerThen awayLady2Season ON awayLady2Season.id = fixture."awayLady2" LEFT JOIN player awayLady3 ON fixture."awayLady3" = awayLady3.id LEFT JOIN playerThen awayLady3Season ON awayLady3Season.id = fixture."awayLady3" WHERE (awayMan1.id IS NOT NULL OR awayMan1Season.id IS NOT NULL) AND (awayMan2.id IS NOT NULL OR awayMan2Season.id IS NOT NULL) AND (awayMan3.id IS NOT NULL OR awayMan3Season.id IS NOT NULL) AND (awayLady1.id IS NOT NULL OR awayLady1Season.id IS NOT NULL) AND (awayLady2.id IS NOT NULL OR awayLady2Season.id IS NOT NULL) AND (awayLady3.id IS NOT NULL OR awayLady3Season.id IS NOT NULL)) AS playernames JOIN teamThen homeTeam ON playerNames.Team = homeTeam.id JOIN teamThen awayTeam ON playerNames.Opposition = awayTeam.id LEFT JOIN teamThen Man1Team ON playerNames.Man1TeamID = Man1Team.id LEFT JOIN teamThen Man2Team ON playerNames.Man2TeamID = Man2Team.id LEFT JOIN teamThen Man3Team ON playerNames.Man3TeamID = Man3Team.id LEFT JOIN teamThen Lady1Team ON playerNames.Lady1TeamID = Lady1Team.id LEFT JOIN teamThen Lady2Team ON playerNames.Lady2TeamID = Lady2Team.id LEFT JOIN teamThen Lady3Team ON playerNames.Lady3TeamID = Lady3Team.id) AS fixtureplayers JOIN clubThen ON clubThen.id = clubId) AS c ${conditions} ORDER BY "teamName", date DESC${limit}`,
-    [seasonName, seasonName, seasonName, ...sqlArray]
-  )
-  return result
+  const query = /** @type {import('kysely').RawBuilder<any>} */ (sql`WITH playerThen AS (${playerThen}),
+      teamThen AS (SELECT * FROM team_at WHERE season = ${seasonName}),
+      clubThen AS (SELECT * FROM club_at WHERE season = ${seasonName})
+    SELECT c.* FROM (SELECT fixturePlayers.*, clubThen.name FROM (SELECT playerNames.id, playerNames.date, homeTeam.name as "teamName", homeTeam.id as teamId, homeTeam.club as clubId, awayTeam.name as "oppositionName", playerNames.Man1 AS "Man1", playerNames.Man1Rank AS "Man1Rank", Man1Team.name as "Man1TeamName", playerNames.Man2 AS "Man2", playerNames.Man2Rank AS "Man2Rank", Man2Team.name as "Man2TeamName", playerNames.Man3 AS "Man3", playerNames.Man3Rank AS "Man3Rank", Man3Team.name as "Man3TeamName", playerNames.Lady1 AS "Lady1", playerNames.Lady1Rank AS "Lady1Rank", Lady1Team.name as "Lady1TeamName", playerNames.Lady2 AS "Lady2", playerNames.Lady2Rank AS "Lady2Rank", Lady2Team.name as "Lady2TeamName", playerNames.Lady3 AS "Lady3", playerNames.Lady3Rank AS "Lady3Rank", Lady3Team.name as "Lady3TeamName" FROM (SELECT fixture.id, fixture.date, fixture."homeTeam" AS team, fixture."awayTeam" AS opposition, CASE WHEN homeMan1.id IS NULL THEN CONCAT(homeMan1Season.first_name, ' ', homeMan1Season.family_name) ELSE CONCAT(homeMan1.first_name, ' ', homeMan1.family_name) END AS man1, CASE WHEN homeMan1Season.id IS NULL THEN homeMan1.rank ELSE homeMan1Season.rank END AS man1rank, CASE WHEN homeMan1Season.id IS NULL THEN homeMan1.team ELSE homeMan1Season.team END AS man1teamid, CASE WHEN homeMan2.id IS NULL THEN CONCAT(homeMan2Season.first_name, ' ', homeMan2Season.family_name) ELSE CONCAT(homeMan2.first_name, ' ', homeMan2.family_name) END AS man2, CASE WHEN homeMan2Season.id IS NULL THEN homeMan2.rank ELSE homeMan2Season.rank END AS man2rank, CASE WHEN homeMan2Season.id IS NULL THEN homeMan2.team ELSE homeMan2Season.team END AS man2teamid, CASE WHEN homeMan3.id IS NULL THEN CONCAT(homeMan3Season.first_name, ' ', homeMan3Season.family_name) ELSE CONCAT(homeMan3.first_name, ' ', homeMan3.family_name) END AS man3, CASE WHEN homeMan3Season.id IS NULL THEN homeMan3.rank ELSE homeMan3Season.rank END AS man3rank, CASE WHEN homeMan3Season.id IS NULL THEN homeMan3.team ELSE homeMan3Season.team END AS man3teamid, CASE WHEN homeLady1.id IS NULL THEN CONCAT(homeLady1Season.first_name, ' ', homeLady1Season.family_name) ELSE CONCAT(homeLady1.first_name, ' ', homeLady1.family_name) END AS lady1, CASE WHEN homeLady1Season.id IS NULL THEN homeLady1.rank ELSE homeLady1Season.rank END AS lady1rank, CASE WHEN homeLady1Season.id IS NULL THEN homeLady1.team ELSE homeLady1Season.team END AS lady1teamid, CASE WHEN homeLady2.id IS NULL THEN CONCAT(homeLady2Season.first_name, ' ', homeLady2Season.family_name) ELSE CONCAT(homeLady2.first_name, ' ', homeLady2.family_name) END AS lady2, CASE WHEN homeLady2Season.id IS NULL THEN homeLady2.rank ELSE homeLady2Season.rank END AS lady2rank, CASE WHEN homeLady2Season.id IS NULL THEN homeLady2.team ELSE homeLady2Season.team END AS lady2teamid, CASE WHEN homeLady3.id IS NULL THEN CONCAT(homeLady3Season.first_name, ' ', homeLady3Season.family_name) ELSE CONCAT(homeLady3.first_name, ' ', homeLady3.family_name) END AS lady3, CASE WHEN homeLady3Season.id IS NULL THEN homeLady3.rank ELSE homeLady3Season.rank END AS lady3rank, CASE WHEN homeLady3Season.id IS NULL THEN homeLady3.team ELSE homeLady3Season.team END AS lady3teamid FROM fixture LEFT JOIN player homeMan1 ON fixture."homeMan1" = homeMan1.id LEFT JOIN playerThen homeMan1Season ON homeMan1Season.id = fixture."homeMan1" LEFT JOIN player homeMan2 ON fixture."homeMan2" = homeMan2.id LEFT JOIN playerThen homeMan2Season ON homeMan2Season.id = fixture."homeMan2" LEFT JOIN player homeMan3 ON fixture."homeMan3" = homeMan3.id LEFT JOIN playerThen homeMan3Season ON homeMan3Season.id = fixture."homeMan3" LEFT JOIN player homeLady1 ON fixture."homeLady1" = homeLady1.id LEFT JOIN playerThen homeLady1Season ON homeLady1Season.id = fixture."homeLady1" LEFT JOIN player homeLady2 ON fixture."homeLady2" = homeLady2.id LEFT JOIN playerThen homeLady2Season ON homeLady2Season.id = fixture."homeLady2" LEFT JOIN player homeLady3 ON fixture."homeLady3" = homeLady3.id LEFT JOIN playerThen homeLady3Season ON homeLady3Season.id = fixture."homeLady3" WHERE (homeMan1.id IS NOT NULL OR homeMan1Season.id IS NOT NULL) AND (homeMan2.id IS NOT NULL OR homeMan2Season.id IS NOT NULL) AND (homeMan3.id IS NOT NULL OR homeMan3Season.id IS NOT NULL) AND (homeLady1.id IS NOT NULL OR homeLady1Season.id IS NOT NULL) AND (homeLady2.id IS NOT NULL OR homeLady2Season.id IS NOT NULL) AND (homeLady3.id IS NOT NULL OR homeLady3Season.id IS NOT NULL) UNION ALL SELECT fixture.id, fixture.date, fixture."awayTeam" AS team, fixture."homeTeam" AS opposition, CASE WHEN awayMan1.id IS NULL THEN CONCAT(awayMan1Season.first_name, ' ', awayMan1Season.family_name) ELSE CONCAT(awayMan1.first_name, ' ', awayMan1.family_name) END AS man1, CASE WHEN awayMan1Season.id IS NULL THEN awayMan1.rank ELSE awayMan1Season.rank END AS man1rank, CASE WHEN awayMan1Season.id IS NULL THEN awayMan1.team ELSE awayMan1Season.team END AS man1teamid, CASE WHEN awayMan2.id IS NULL THEN CONCAT(awayMan2Season.first_name, ' ', awayMan2Season.family_name) ELSE CONCAT(awayMan2.first_name, ' ', awayMan2.family_name) END AS man2, CASE WHEN awayMan2Season.id IS NULL THEN awayMan2.rank ELSE awayMan2Season.rank END AS man2rank, CASE WHEN awayMan2Season.id IS NULL THEN awayMan2.team ELSE awayMan2Season.team END AS man2teamid, CASE WHEN awayMan3.id IS NULL THEN CONCAT(awayMan3Season.first_name, ' ', awayMan3Season.family_name) ELSE CONCAT(awayMan3.first_name, ' ', awayMan3.family_name) END AS man3, CASE WHEN awayMan3Season.id IS NULL THEN awayMan3.rank ELSE awayMan3Season.rank END AS man3rank, CASE WHEN awayMan3Season.id IS NULL THEN awayMan3.team ELSE awayMan3Season.team END AS man3teamid, CASE WHEN awayLady1.id IS NULL THEN CONCAT(awayLady1Season.first_name, ' ', awayLady1Season.family_name) ELSE CONCAT(awayLady1.first_name, ' ', awayLady1.family_name) END AS lady1, CASE WHEN awayLady1Season.id IS NULL THEN awayLady1.rank ELSE awayLady1Season.rank END AS lady1rank, CASE WHEN awayLady1Season.id IS NULL THEN awayLady1.team ELSE awayLady1Season.team END AS lady1teamid, CASE WHEN awayLady2.id IS NULL THEN CONCAT(awayLady2Season.first_name, ' ', awayLady2Season.family_name) ELSE CONCAT(awayLady2.first_name, ' ', awayLady2.family_name) END AS lady2, CASE WHEN awayLady2Season.id IS NULL THEN awayLady2.rank ELSE awayLady2Season.rank END AS lady2rank, CASE WHEN awayLady2Season.id IS NULL THEN awayLady2.team ELSE awayLady2Season.team END AS lady2teamid, CASE WHEN awayLady3.id IS NULL THEN CONCAT(awayLady3Season.first_name, ' ', awayLady3Season.family_name) ELSE CONCAT(awayLady3.first_name, ' ', awayLady3.family_name) END AS lady3, CASE WHEN awayLady3Season.id IS NULL THEN awayLady3.rank ELSE awayLady3Season.rank END AS lady3rank, CASE WHEN awayLady3Season.id IS NULL THEN awayLady3.team ELSE awayLady3Season.team END AS lady3teamid FROM fixture LEFT JOIN player awayMan1 ON fixture."awayMan1" = awayMan1.id LEFT JOIN playerThen awayMan1Season ON awayMan1Season.id = fixture."awayMan1" LEFT JOIN player awayMan2 ON fixture."awayMan2" = awayMan2.id LEFT JOIN playerThen awayMan2Season ON awayMan2Season.id = fixture."awayMan2" LEFT JOIN player awayMan3 ON fixture."awayMan3" = awayMan3.id LEFT JOIN playerThen awayMan3Season ON awayMan3Season.id = fixture."awayMan3" LEFT JOIN player awayLady1 ON fixture."awayLady1" = awayLady1.id LEFT JOIN playerThen awayLady1Season ON awayLady1Season.id = fixture."awayLady1" LEFT JOIN player awayLady2 ON fixture."awayLady2" = awayLady2.id LEFT JOIN playerThen awayLady2Season ON awayLady2Season.id = fixture."awayLady2" LEFT JOIN player awayLady3 ON fixture."awayLady3" = awayLady3.id LEFT JOIN playerThen awayLady3Season ON awayLady3Season.id = fixture."awayLady3" WHERE (awayMan1.id IS NOT NULL OR awayMan1Season.id IS NOT NULL) AND (awayMan2.id IS NOT NULL OR awayMan2Season.id IS NOT NULL) AND (awayMan3.id IS NOT NULL OR awayMan3Season.id IS NOT NULL) AND (awayLady1.id IS NOT NULL OR awayLady1Season.id IS NOT NULL) AND (awayLady2.id IS NOT NULL OR awayLady2Season.id IS NOT NULL) AND (awayLady3.id IS NOT NULL OR awayLady3Season.id IS NOT NULL)) AS playernames JOIN teamThen homeTeam ON playerNames.Team = homeTeam.id JOIN teamThen awayTeam ON playerNames.Opposition = awayTeam.id LEFT JOIN teamThen Man1Team ON playerNames.Man1TeamID = Man1Team.id LEFT JOIN teamThen Man2Team ON playerNames.Man2TeamID = Man2Team.id LEFT JOIN teamThen Man3Team ON playerNames.Man3TeamID = Man3Team.id LEFT JOIN teamThen Lady1Team ON playerNames.Lady1TeamID = Lady1Team.id LEFT JOIN teamThen Lady2Team ON playerNames.Lady2TeamID = Lady2Team.id LEFT JOIN teamThen Lady3Team ON playerNames.Lady3TeamID = Lady3Team.id) AS fixtureplayers JOIN clubThen ON clubThen.id = clubId) AS c ${conditions} ORDER BY "teamName", date DESC${limit}`)
+  return (await query.execute(kysely)).rows
 }
 
 // `maplink` is lowercase because the string version's unquoted alias folded; it is what
@@ -341,31 +317,21 @@ exports.getFixtureDetails = async function(searchObj) {
     return true
   }
 
-  let season = ''
-  const sqlArray = []
-
-  if (fixtureObj.season === undefined || !checkSeason(fixtureObj.season)) {
-    sqlArray.push(seasonModel.current())
-  } else {
-    season = fixtureObj.season
-    sqlArray.push(fixtureObj.season)
-  }
-  // Push params in the SAME order the ? placeholders appear in the WHERE clause
-  // below (club, team, division, status, endDate, startDate). A mismatch here
-  // sent e.g. a club name into the integer division placeholder -> 500 when
-  // filtering by division AND club together.
-  if (fixtureObj.club !== undefined) { sqlArray.push(fixtureObj.club); sqlArray.push(fixtureObj.club) }
-  if (fixtureObj.team !== undefined) { sqlArray.push(fixtureObj.team); sqlArray.push(fixtureObj.team) }
-  if (fixtureObj.division !== undefined) sqlArray.push(fixtureObj.division)
-  if (fixtureObj.status !== undefined) sqlArray.push(fixtureObj.status)
-  if (fixtureObj.endDate !== undefined) sqlArray.push(fixtureObj.endDate.replaceAll('|', '-') + ' 00:00:00')
-  if (fixtureObj.startDate !== undefined) sqlArray.push(fixtureObj.startDate.replaceAll('|', '-') + ' 00:00:00')
+  const seasonName = fixtureObj.season !== undefined && checkSeason(fixtureObj.season)
+    ? fixtureObj.season : seasonModel.current()
+  const elo = fixtureObj.type == 'eloSetting'
+  const day = (/** @type {string} */ d) => d.replaceAll('|', '-') + ' 00:00:00'
+  /** @param {boolean} on @param {Fragment} clause */
+  const when = (on, clause) => on ? clause : /** @type {Fragment} */ (sql``)
 
   // The season's teams, clubs and divisions, from the history views (the live tables for
-  // the current season). Venues are read live, as they always have been.
-  const sql = `WITH teamThen AS (SELECT * FROM team_at WHERE season = ?),
-    clubThen AS (SELECT * FROM club_at WHERE season = ?),
-    divisionThen AS (SELECT * FROM division_at WHERE season = ?)
+  // the current season). Venues are read live, as they always have been. Each optional
+  // clause is a fragment with its value bound where it is written (REARCH-01); the string
+  // version kept a parameter array in step with the placeholders by hand, and once sent a
+  // club name into the division placeholder when both filters were set.
+  const query = /** @type {import('kysely').RawBuilder<any>} */ (sql`WITH teamThen AS (SELECT * FROM team_at WHERE season = ${seasonName}),
+    clubThen AS (SELECT * FROM club_at WHERE season = ${seasonName}),
+    divisionThen AS (SELECT * FROM division_at WHERE season = ${seasonName})
   SELECT
     fixture.id,
     fixture.date,
@@ -396,7 +362,7 @@ exports.getFixtureDetails = async function(searchObj) {
     fixture."awayScore",
     fixture."homeTeam" AS hometeamid,
     fixture."awayTeam" AS awayteamid
-    ${fixtureObj.type == 'eloSetting' ? '' : `,
+    ${when(!elo, /** @type {Fragment} */ (sql`,
     -- Whether a captain has filed a draft for this pairing this season. Matched on the
     -- pair, not on the exact date as getOutstandingScorecards does: a match played
     -- early, or a card filed with the wrong day, is still a card filed, and a reminder
@@ -405,12 +371,12 @@ exports.getFixtureDetails = async function(searchObj) {
       SELECT 1 FROM scorecardstore s
       WHERE s."homeTeam" = fixture."homeTeam" AND s."awayTeam" = fixture."awayTeam"
         AND s.date > season."startDate" AND s.date < season."endDate"
-    ) AS "hasDraft"`}
+    ) AS "hasDraft"`))}
     -- (Not on the eloSetting path: its GROUP BY fixture.id would reject the season
     -- columns, and nothing there reads it.)
   FROM
     fixture
-    ${fixtureObj.type == 'eloSetting' ? 'JOIN game ON game.fixture = fixture.id' : ''}
+    ${when(elo, /** @type {Fragment} */ (sql`JOIN game ON game.fixture = fixture.id`))}
     JOIN teamThen homeTeam ON fixture."homeTeam" = homeTeam.id
     JOIN clubThen homeClub ON homeTeam.club = homeClub.id
     JOIN venue ON homeTeam.venue = venue.id
@@ -433,23 +399,20 @@ exports.getFixtureDetails = async function(searchObj) {
       'rearranged',
       'conceded'
     )
-    AND season.name = ?
-    ${fixtureObj.type == 'eloSetting' ? 'AND ((("homePlayer1End" + "homePlayer2End" + "awayPlayer1End" + "awayPlayer2End") = 0) OR ("homePlayer1Start" < 700 OR "homePlayer2Start" < 700 OR "awayPlayer1Start" < 700 OR "awayPlayer2Start" < 700))' : ''}
-    ${fixtureObj.club !== undefined ? 'AND (homeClub.name = ? OR awayClub.name = ?)' : ''}
-    ${fixtureObj.team !== undefined ? 'AND (homeTeam.name = ? OR awayTeam.name = ?)' : ''}
-    ${fixtureObj.division !== undefined ? 'AND homeTeam.division = ?' : ''}
-    ${fixtureObj.status !== undefined ? 'AND fixture.status = ?' : ''}
-    ${fixtureObj.endDate !== undefined ? 'AND fixture.date < ?' : ''}
-    ${fixtureObj.startDate !== undefined ? 'AND fixture.date > ?' : ''}
-    ${fixtureObj.type == 'eloSetting' ? 'GROUP BY fixture.id' : ''}
+    AND season.name = ${seasonName}
+    ${when(elo, /** @type {Fragment} */ (sql`AND ((("homePlayer1End" + "homePlayer2End" + "awayPlayer1End" + "awayPlayer2End") = 0) OR ("homePlayer1Start" < 700 OR "homePlayer2Start" < 700 OR "awayPlayer1Start" < 700 OR "awayPlayer2Start" < 700))`))}
+    ${when(fixtureObj.club !== undefined, /** @type {Fragment} */ (sql`AND (homeClub.name = ${fixtureObj.club} OR awayClub.name = ${fixtureObj.club})`))}
+    ${when(fixtureObj.team !== undefined, /** @type {Fragment} */ (sql`AND (homeTeam.name = ${fixtureObj.team} OR awayTeam.name = ${fixtureObj.team})`))}
+    ${when(fixtureObj.division !== undefined, /** @type {Fragment} */ (sql`AND homeTeam.division = ${fixtureObj.division}`))}
+    ${when(fixtureObj.status !== undefined, /** @type {Fragment} */ (sql`AND fixture.status = ${fixtureObj.status}`))}
+    ${when(fixtureObj.endDate !== undefined, /** @type {Fragment} */ (sql`AND fixture.date < ${fixtureObj.endDate !== undefined ? day(fixtureObj.endDate) : null}`))}
+    ${when(fixtureObj.startDate !== undefined, /** @type {Fragment} */ (sql`AND fixture.date > ${fixtureObj.startDate !== undefined ? day(fixtureObj.startDate) : null}`))}
+    ${when(elo, /** @type {Fragment} */ (sql`GROUP BY fixture.id`))}
     -- fixture.id breaks ties: the ELO backfill rates in this order, and utils/eloChain
     -- has to agree with it about which of two fixtures on the same night came first.
-    ORDER BY fixture.date ASC, fixture.id ASC`
+    ORDER BY fixture.date ASC, fixture.id ASC`)
 
-  const seasonName = season || seasonModel.current()
-  let [result] = await (await db.otherConnect()).query(sql, [seasonName, seasonName, seasonName, ...sqlArray])
-
-  return result
+  return (await query.execute(kysely)).rows
 }
 
 exports.getAllSeasons = async function() {
@@ -457,12 +420,16 @@ exports.getAllSeasons = async function() {
 }
 
 /** @param {any} fixtureId */
+// `fixtureid` is lowercase because the string query's alias was unquoted (gotcha 1); kept,
+// as REARCH-01 returns the same keys.
 exports.getFixtureDetailsById = async function(fixtureId) {
-  const [result] = await (await db.otherConnect()).query(
-    'SELECT a.fixtureId, a.date, a."homeTeam", team.name AS "awayTeam", a.status, a."homeScore", a."awayScore" FROM (SELECT team.name AS "homeTeam", fixture.id AS fixtureid, fixture.date AS date, fixture."awayTeam", fixture.status, fixture."homeScore", fixture."awayScore" FROM fixture JOIN team ON team.id = fixture."homeTeam") AS a JOIN team ON team.id = a."awayTeam" AND fixtureId = ?',
-    fixtureId
-  )
-  return result
+  return kysely.selectFrom('fixture')
+    .innerJoin('team as home', 'home.id', 'fixture.homeTeam')
+    .innerJoin('team as away', 'away.id', 'fixture.awayTeam')
+    .select(['fixture.id as fixtureid', 'fixture.date', 'home.name as homeTeam', 'away.name as awayTeam',
+      'fixture.status', 'fixture.homeScore', 'fixture.awayScore'])
+    .where('fixture.id', '=', fixtureId)
+    .execute()
 }
 
 // Fixture header: the date, the two team names and the final score, and nothing
@@ -716,18 +683,14 @@ exports.getReminderContacts = async function(fixtureId) {
 /** @param {any} obj */
 exports.getFixturesForTeams = async function(obj) {
   if (!db.isObject(obj)) throw new Error('not object')
-  const [result] = await (await db.otherConnect()).query(
-    `SELECT f.id, f.status, f.date, f."homeScore", f."awayScore",
-            division.name, division.rank
-     FROM fixture f
-     JOIN team ON f."homeTeam" = team.id
-     JOIN division ON team.division = division.id
-     WHERE f."homeTeam" = ? AND f."awayTeam" = ?
-       AND f.date > (SELECT s."startDate" FROM season s WHERE s.name = ?)
-     ORDER BY f.date DESC, f.id DESC`,
-    [obj.homeTeam, obj.awayTeam, seasonModel.current()]
-  )
-  return result
+  return kysely.selectFrom('fixture as f')
+    .innerJoin('team', 'f.homeTeam', 'team.id')
+    .innerJoin('division', 'team.division', 'division.id')
+    .select(['f.id', 'f.status', 'f.date', 'f.homeScore', 'f.awayScore', 'division.name', 'division.rank'])
+    .where('f.homeTeam', '=', obj.homeTeam).where('f.awayTeam', '=', obj.awayTeam)
+    .where('f.date', '>', eb => eb.selectFrom('season as s').select('s.startDate').where('s.name', '=', seasonModel.current()))
+    .orderBy('f.date', 'desc').orderBy('f.id', 'desc')
+    .execute()
 }
 
 // Which of those rows a submitted result belongs to.
@@ -1073,19 +1036,17 @@ exports.sendResultZap = async function(zapObject) {
   return { queued }
 }
 
-// `conn` is optional and exists so this can join a caller's transaction —
-// otherConnect() takes a connection per query, so without it a result and its games
-// cannot be written atomically. See scorecardController.full_fixture_post, where the
-// gap between this and Game.createBatch left three fixtures last season holding a
-// score with no games behind them.
-/** @param {any} fixtureObj @param {any} fixtureId @param {any} conn */
-exports.updateById = async function(fixtureObj, fixtureId, conn) {
+// `q` is the query builder: the module-wide `kysely` by default, or the `trx` a caller's
+// transaction hands over, so a result and its games are written atomically. See
+// scorecardController.full_fixture_post, where the gap between this and Game.createBatch
+// left three fixtures last season holding a score with no games behind them.
+// Returns { affectedRows }, the one thing a caller reads (fixtureController's 404).
+/** @param {any} fixtureObj @param {any} fixtureId @param {import('kysely').Kysely<import('../db/schema').DB>} [q] */
+exports.updateById = async function(fixtureObj, fixtureId, q = kysely) {
   if (!db.isObject(fixtureObj)) throw new Error('not object')
-  const setClauses = Object.keys(fixtureObj).map(k => `"${k}" = ?`).join(', ')
-  const sql = `UPDATE fixture SET ${setClauses} WHERE id = ?`
-  const c = conn || await db.otherConnect()
-  const [result] = await c.query(sql, [...Object.values(fixtureObj), fixtureId])
-  return result
+  const result = await q.updateTable('fixture').set(/** @type {any} */ (definedOrNull(fixtureObj)))
+    .where('id', '=', fixtureId).executeTakeFirst()
+  return { affectedRows: Number(result.numUpdatedRows) }
 }
 
 // Attaches a photo to a draft that does not have one.

@@ -78,8 +78,32 @@ but `gapFinder.tameside`, which runs on Tameside's own pool and is not this wrap
 `fixture.getMatchPlayerOrderDetails` joins the list: `full_fixture_post` calls it for the
 confirmation page, inside `afterCommit`.
 
-**Left on the wrapper for the off-season, because the publish request calls them** — the
-list step 3 must clear before `pgQuery` can go:
+**The off-season list below: DONE 24 Dec 2026**, brought forward to the Christmas break
+(no fixtures until 5 Jan 2027). Nothing in `models/` calls the wrapper now. Evidence: snapshot
+pairs for the nine reads (47 cases, identical; four of them broken on purpose and caught);
+database tests written against the string queries first for every write, plus
+`fixture-publish.test.js` for `getFixturesForTeams` (current season only, so a snapshot
+of the local copy would have been empty); and one real publish of a local fixture through
+the form (`POST /scorecard-beta`: fixture complete, 18 games rated, ratings refreshed),
+the local database restored afterwards. The functions run inside the publish and re-rate
+transactions take a query builder `q` and are handed the transaction's `trx`. Two behaviour
+notes: `game.createBatch` pairs values with columns by name (the old `Object.values`
+pairing swapped Start and End on a game with all four players 0, invisibly); and
+`getMatchPlayerOrderDetails` binds its `limit` instead of pasting it into the SQL.
+
+**Found while converting, not fixed — a decision:** `getFixtureDetails({ type:
+'eloSetting' })`, behind the superadmin's `/players/eloPop`, **always fails**: its
+`GROUP BY fixture.id` cannot carry the joined team and club columns ("column hometeam.name
+must appear in the GROUP BY"). Converted as it behaves. eloChain and the backfill do that
+job now; delete the route or fix it (check its request logs first).
+
+**What step 3 still has to clear outside `models/`** — the wrapper's last callers:
+`utils/eloChain.js` (the advisory lock and its read of the chain's games, on `conn` inside
+the re-rate transaction; its unit test fakes `conn.query`, so it needs a database test
+first), `controllers/playerController.js:740`, `controllers/auditController.js:81` and
+`controllers/socialVideoController.js:357`.
+
+Was **left on the wrapper for the off-season, because the publish request calls them**:
 
 | Function | Called from |
 |---|---|

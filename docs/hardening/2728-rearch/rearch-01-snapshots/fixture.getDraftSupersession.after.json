@@ -1,0 +1,44 @@
+{
+  "function": "fixture.getDraftSupersession",
+  "database": "sdbl",
+  "taken": "2026-12-24T10:07:58.947Z",
+  "cases": [
+    {
+      "label": "current",
+      "args": [
+        2442
+      ],
+      "result": {
+        "id": 2442,
+        "supersededBy": null
+      }
+    },
+    {
+      "label": "superseded",
+      "args": [
+        2441
+      ],
+      "result": {
+        "id": 2441,
+        "supersededBy": 2442
+      }
+    },
+    {
+      "label": "string",
+      "args": [
+        "2440"
+      ],
+      "result": {
+        "id": 2440,
+        "supersededBy": 2442
+      }
+    },
+    {
+      "label": "none",
+      "args": [
+        999999
+      ],
+      "result": null
+    }
+  ]
+}

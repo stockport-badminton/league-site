@@ -1,0 +1,58 @@
+{
+ "current": [
+  {}
+ ],
+ "season": [
+  {
+   "season": "20252026"
+  }
+ ],
+ "team": [
+  {
+   "season": "20252026",
+   "team": "Manor A"
+  }
+ ],
+ "teamLimit": [
+  {
+   "season": "20252026",
+   "team": "Manor A",
+   "limit": 4
+  }
+ ],
+ "club": [
+  {
+   "season": "20252026",
+   "club": "Manor"
+  }
+ ],
+ "clubTeam": [
+  {
+   "season": "20252026",
+   "club": "Manor",
+   "team": "Manor A"
+  }
+ ],
+ "lowRanks": [
+  {
+   "season": "20192020"
+  }
+ ],
+ "noHistory": [
+  {
+   "season": "20182019",
+   "club": "Remnants"
+  }
+ ],
+ "older": [
+  {
+   "season": "20172018"
+  }
+ ],
+ "noneTeam": [
+  {
+   "season": "20252026",
+   "team": "No Such"
+  }
+ ]
+}
