@@ -813,6 +813,9 @@ async function recalcSeasonElo(seasonParam, carryoverRatings = {}) {
   return { fixtures: rows.length, gamesProcessed, gamesSkipped, knownRatings }
 }
 
+// Exported for __tests__/db/elo-chain.test.js, which checks utils/eloChain against it.
+exports.recalcSeasonElo = recalcSeasonElo
+
 // GET /players/eloFullRecalc?season=20242025  (superadmin or DEV_MODE only)
 // Zeros ELO for one season then reprocesses every complete fixture in date order.
 // Omit ?season to target the current season.

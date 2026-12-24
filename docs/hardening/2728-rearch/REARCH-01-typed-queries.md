@@ -102,9 +102,15 @@ other 17 are unchanged.
 
 **What step 3 still has to clear outside `models/`** — the wrapper's last caller in app
 code: `utils/eloChain.js` (the advisory lock and its read of the chain's games, on `conn`
-inside the re-rate transaction; its unit test fakes `conn.query`, so it needs a database
-test first). It is on the publish path: convert it after the first publishes of January
-2027 have gone through. The three controllers were cleared on 24 Dec 2026: `/dev/elo-raw`
+inside the re-rate transaction). Its database test landed 24 Dec 2026
+(`__tests__/db/elo-chain.test.js`: agreement with the backfill, a late fixture restored,
+the lock waited on; it fails if the lock goes, if the games read returns nothing or reads
+a fixture's games out of order). It is on the publish path: convert it after the first
+publishes of January 2027 have gone through. **Found while writing it:** `rerateFrom`
+calls `Fixture.getFixtureDetails` and `Player.getSeasonRanks` on the module-wide pool
+from inside its transaction, so a re-rate holds two connections at once (it deadlocks on
+the one-connection test harness; the test hands those two reads back by spy). Pass them
+`trx` when converting. The three controllers were cleared on 24 Dec 2026: `/dev/elo-raw`
 reads `game.getEloHistory`, the weekly video `fixture.getResultsBetween` (both typed,
 both identical to the string queries on the local database: 3,870 rows over 41 players,
 230 over 31 weeks), and the audit digest's `checks.runAll()` reads the pg pool directly —
