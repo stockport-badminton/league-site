@@ -93,7 +93,6 @@ router.get('/missed-three/:playerId(\\d+)/notice', access.superadmin, player_con
 router.get('/missed-three/:playerId(\\d+)/notice/email', access.superadmin, player_controller.missed_three_notice_email);
 router.post('/missed-three/:playerId(\\d+)/notice', access.superadmin, player_controller.missed_three_notice_send);
 
-router.get('/players/eloPop', access.superadmin, player_controller.player_elo_populate);
 router.get('/dev/player-stats-debug', access.devOnly, player_controller.player_stats_debug);
 router.get('/dev/elo-audit', access.devOnly, player_controller.player_elo_audit);
 router.get('/dev/elo-raw/:playerId', access.devOnly, player_controller.player_elo_raw);

@@ -145,14 +145,15 @@ describe('GET /playerStats/:id/:fullName', () => {
   });
 });
 
-// /players/eloPop rewrites ELO values and had no gate at all: no `secured` on the route
-// and no check in the handler. It answered anybody. Since REARCH-04 the route declares
-// access.superadmin, so an anonymous visitor is sent to log in rather than refused.
+// /players/eloPop rewrote ELO values. It had no gate until REARCH-04 gave it
+// access.superadmin, and by Dec 2026 it failed on every call: its query's GROUP BY
+// fixture.id could not carry the joined team and club columns. eloChain (after every
+// publish) and the backfill tools do its job. No request in the 30 days of logs kept;
+// deleted 24 Dec 2026. Still gone, and nothing reached:
 describe('GET /players/eloPop', () => {
-  it('turns away a visitor who is not logged in, without touching anything', async () => {
+  it('no longer exists', async () => {
     const res = await request(app).get('/players/eloPop');
-    expect(res.status).toBe(302);
-    expect(res.headers.location).toMatch(/^\/login/);
+    expect(res.status).toBe(404);
     expect(Fixture.getFixtureDetails).not.toHaveBeenCalled();
     expect(Game.updateById).not.toHaveBeenCalled();
   });

@@ -291,7 +291,7 @@ exports.getupComing = async function() {
 
 /** @param {any} searchObj */
 exports.getFixtureDetails = async function(searchObj) {
-  const filterArray = ['season', 'division', 'club', 'team', 'status', 'endDate', 'startDate', 'type']
+  const filterArray = ['season', 'division', 'club', 'team', 'status', 'endDate', 'startDate']
   /** @type {Record<string, any>} */
   const fixtureObj = {}
 
@@ -319,7 +319,6 @@ exports.getFixtureDetails = async function(searchObj) {
 
   const seasonName = fixtureObj.season !== undefined && checkSeason(fixtureObj.season)
     ? fixtureObj.season : seasonModel.current()
-  const elo = fixtureObj.type == 'eloSetting'
   const day = (/** @type {string} */ d) => d.replaceAll('|', '-') + ' 00:00:00'
   /** @param {boolean} on @param {Fragment} clause */
   const when = (on, clause) => on ? clause : /** @type {Fragment} */ (sql``)
@@ -361,8 +360,7 @@ exports.getFixtureDetails = async function(searchObj) {
     fixture."homeScore",
     fixture."awayScore",
     fixture."homeTeam" AS hometeamid,
-    fixture."awayTeam" AS awayteamid
-    ${when(!elo, /** @type {Fragment} */ (sql`,
+    fixture."awayTeam" AS awayteamid,
     -- Whether a captain has filed a draft for this pairing this season. Matched on the
     -- pair, not on the exact date as getOutstandingScorecards does: a match played
     -- early, or a card filed with the wrong day, is still a card filed, and a reminder
@@ -371,12 +369,9 @@ exports.getFixtureDetails = async function(searchObj) {
       SELECT 1 FROM scorecardstore s
       WHERE s."homeTeam" = fixture."homeTeam" AND s."awayTeam" = fixture."awayTeam"
         AND s.date > season."startDate" AND s.date < season."endDate"
-    ) AS "hasDraft"`))}
-    -- (Not on the eloSetting path: its GROUP BY fixture.id would reject the season
-    -- columns, and nothing there reads it.)
+    ) AS "hasDraft"
   FROM
     fixture
-    ${when(elo, /** @type {Fragment} */ (sql`JOIN game ON game.fixture = fixture.id`))}
     JOIN teamThen homeTeam ON fixture."homeTeam" = homeTeam.id
     JOIN clubThen homeClub ON homeTeam.club = homeClub.id
     JOIN venue ON homeTeam.venue = venue.id
@@ -400,14 +395,12 @@ exports.getFixtureDetails = async function(searchObj) {
       'conceded'
     )
     AND season.name = ${seasonName}
-    ${when(elo, /** @type {Fragment} */ (sql`AND ((("homePlayer1End" + "homePlayer2End" + "awayPlayer1End" + "awayPlayer2End") = 0) OR ("homePlayer1Start" < 700 OR "homePlayer2Start" < 700 OR "awayPlayer1Start" < 700 OR "awayPlayer2Start" < 700))`))}
     ${when(fixtureObj.club !== undefined, /** @type {Fragment} */ (sql`AND (homeClub.name = ${fixtureObj.club} OR awayClub.name = ${fixtureObj.club})`))}
     ${when(fixtureObj.team !== undefined, /** @type {Fragment} */ (sql`AND (homeTeam.name = ${fixtureObj.team} OR awayTeam.name = ${fixtureObj.team})`))}
     ${when(fixtureObj.division !== undefined, /** @type {Fragment} */ (sql`AND homeTeam.division = ${fixtureObj.division}`))}
     ${when(fixtureObj.status !== undefined, /** @type {Fragment} */ (sql`AND fixture.status = ${fixtureObj.status}`))}
     ${when(fixtureObj.endDate !== undefined, /** @type {Fragment} */ (sql`AND fixture.date < ${fixtureObj.endDate !== undefined ? day(fixtureObj.endDate) : null}`))}
     ${when(fixtureObj.startDate !== undefined, /** @type {Fragment} */ (sql`AND fixture.date > ${fixtureObj.startDate !== undefined ? day(fixtureObj.startDate) : null}`))}
-    ${when(elo, /** @type {Fragment} */ (sql`GROUP BY fixture.id`))}
     -- fixture.id breaks ties: the ELO backfill rates in this order, and utils/eloChain
     -- has to agree with it about which of two fixtures on the same night came first.
     ORDER BY fixture.date ASC, fixture.id ASC`)

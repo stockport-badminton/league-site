@@ -91,11 +91,14 @@ notes: `game.createBatch` pairs values with columns by name (the old `Object.val
 pairing swapped Start and End on a game with all four players 0, invisibly); and
 `getMatchPlayerOrderDetails` binds its `limit` instead of pasting it into the SQL.
 
-**Found while converting, not fixed — a decision:** `getFixtureDetails({ type:
-'eloSetting' })`, behind the superadmin's `/players/eloPop`, **always fails**: its
-`GROUP BY fixture.id` cannot carry the joined team and club columns ("column hometeam.name
-must appear in the GROUP BY"). Converted as it behaves. eloChain and the backfill do that
-job now; delete the route or fix it (check its request logs first).
+**Found while converting:** `getFixtureDetails({ type: 'eloSetting' })`, behind the
+superadmin's `/players/eloPop`, **always failed**: its `GROUP BY fixture.id` could not carry
+the joined team and club columns ("column hometeam.name must appear in the GROUP BY").
+eloChain and the backfill do that job now, and the 30 days of request logs kept held no
+call to it. **Deleted 24 Dec 2026** (Neil): the route, its handler, and the `type` filter
+with its branches in `getFixtureDetails`. The snapshot pair predates that, so its two
+`eloSetting` cases now differ (rows instead of the error, `type` being ignored); the
+other 17 are unchanged.
 
 **What step 3 still has to clear outside `models/`** — the wrapper's last callers:
 `utils/eloChain.js` (the advisory lock and its read of the chain's games, on `conn` inside
