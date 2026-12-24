@@ -459,8 +459,14 @@
 
     // Hangs below the row by default, above it when there isn't room. Measured
     // after appending, because the menu has no height until it's in the document.
+    // "Room" ends at the site footer, not the window: it is fixed to the bottom of
+    // the screen above everything (z-index 1030), so a menu hanging down into it is
+    // hidden behind it.
     var box = row.getBoundingClientRect();
-    var below = window.innerHeight - box.bottom;
+    var floor = window.innerHeight;
+    var footer = document.querySelector('.fixed-bottom');
+    if (footer) floor = Math.min(floor, footer.getBoundingClientRect().top);
+    var below = floor - box.bottom;
     if (below < menu.offsetHeight + 12 && box.top > below) menu.classList.add('drop-up');
 
     // preventScroll: the placement above was decided from where the row is now, and

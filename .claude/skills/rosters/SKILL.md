@@ -109,7 +109,9 @@ Gotchas:
 - **`.roster-card` must not clip** (no `overflow: hidden`). The row menu is absolutely
   positioned inside its row, so clipping the card cut the menu in half for everyone in
   the bottom half of a team. The head's rounded corners are set explicitly instead, and
-  the menu flips to `.drop-up` near the foot of the window.
+  the menu flips to `.drop-up` near the foot of the window — measured to the top of
+  the fixed site footer (`.fixed-bottom`, z-index 1030), not `innerHeight`, or it hangs
+  down behind the footer.
 - `models/players.js:create` has no `RETURNING`, so its `insertId` is always
   `undefined`. Use `Roster.createPlayer`, which inserts **and places** the player in one
   transaction (it was two, so a failure between them left an unranked player on the

@@ -257,6 +257,41 @@ test.describe('roster editor', () => {
     guard.assertNoWrites();
   });
 
+  // The site footer is fixed to the bottom of the screen and painted over
+  // everything, so "the bottom of the window" for the menu is the footer's top edge.
+  // Parks a row with its bottom edge `gap` px above the footer, and says where it
+  // ended up, so a page that couldn't scroll that far fails here, not as a missing
+  // class (the first row of a short window once sat behind the footer, and the
+  // forced click opened nothing).
+  async function parkAboveFooter(row, gap) {
+    return row.evaluate(function (el, gap) {
+      const floor = document.querySelector('.fixed-bottom').getBoundingClientRect().top;
+      window.scrollBy(0, el.getBoundingClientRect().bottom - (floor - gap));
+      return floor - el.getBoundingClientRect().bottom;
+    }, gap);
+  }
+
+  async function menuHeight(page, row) {
+    await row.locator('.row-menu-btn').click();
+    const height = await page.locator('.roster-menu').evaluate(function (el) { return el.offsetHeight; });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.roster-menu')).toHaveCount(0);
+    return height;
+  }
+
+  async function expectMenuUpAndVisible(page) {
+    const menu = page.locator('.roster-menu');
+    await expect(menu).toHaveClass(/drop-up/);
+    const box = await menu.boundingBox();
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    const covered = await menu.evaluate(function (el) {
+      const b = el.getBoundingClientRect();
+      const at = document.elementFromPoint(b.left + b.width / 2, b.bottom - 4);
+      return !(at && el.contains(at));
+    });
+    expect(covered, 'the bottom of the row menu is covered').toBe(false);
+  }
+
   test('the row menu opens upwards when the row is near the bottom of the window', async ({ page, baseURL }) => {
     const guard = await readOnly(page, baseURL);
     await openBiggestClubEditor(page);
@@ -264,18 +299,31 @@ test.describe('roster editor', () => {
     // A short window, so "near the bottom" doesn't depend on how tall this club's
     // roster happens to be.
     await page.setViewportSize({ width: 1280, height: 420 });
-    const row = page.locator('.roster-row').first();
-    await row.evaluate(function (el) {
-      el.scrollIntoView({ block: 'center' });
-      window.scrollBy(0, el.getBoundingClientRect().top - (window.innerHeight - 60));
-    });
-    await row.locator('.row-menu-btn').click({ force: true });
+    const row = page.locator('.roster-row').nth(4);
+    expect(await parkAboveFooter(row, 20)).toBeCloseTo(20, 0);
+    await row.locator('.row-menu-btn').click();
 
-    const menu = page.locator('.roster-menu');
-    await expect(menu).toHaveClass(/drop-up/);
-    const box = await menu.boundingBox();
-    expect(box.y).toBeGreaterThanOrEqual(0);
+    await expectMenuUpAndVisible(page);
+    guard.assertNoWrites();
+  });
 
+  // Room enough below the row counting the strip behind the footer, not counting it.
+  // Measuring to the bottom of the window hung the menu down behind the footer.
+  test('the row menu opens upwards when only the footer is in the way', async ({ page, baseURL }) => {
+    const guard = await readOnly(page, baseURL);
+    await openBiggestClubEditor(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+
+    const row = page.locator('.roster-row').nth(4);
+    const height = await menuHeight(page, row);
+    const footer = await page.locator('.fixed-bottom').evaluate(function (el) { return el.offsetHeight; });
+    const gap = height - 20;
+    expect(gap + footer, 'the window alone has room for the menu').toBeGreaterThan(height + 12);
+
+    expect(await parkAboveFooter(row, gap)).toBeCloseTo(gap, 0);
+    await row.locator('.row-menu-btn').click();
+
+    await expectMenuUpAndVisible(page);
     guard.assertNoWrites();
   });
 
