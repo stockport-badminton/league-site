@@ -94,9 +94,11 @@ with types in `db/schema.d.ts`. Converted model files move to it one at a time.
 - A role check stays in a handler only when a superadmin sees *more* there; use
   `isSuperAdmin` from `middleware/requireClubAccess.js`, never a new copy.
 - `DEV_MODE=true` with `NODE_ENV≠production` injects a mock superadmin/messeradmin user.
-- **`req.user.email` does not exist.** Use `userEmail(req.user)` from `utils/sessionUser.js`.
-- Role: `req.user._json['https://my-app.example.com/role']`; Messer admin:
-  `_json['https://my-app.example.com/messeradmin']`.
+- **`req.user` is our own `SessionUser`** (`utils/sessionUser.js`, since 24 Dec 2026):
+  `{ id, email, name, emailVerified, role, club, messerAdmin, secretary, playerId }`.
+  `role` is `'superadmin'`, `'admin'` or null; `club` is an admin's club name, **null for a
+  superadmin** (no longer `'All'`). Roles are read once at login and kept for the session.
+  Never read `_json` or the `my-app.example.com` claims (`session-user.test.js`).
 
 ## Testing
 
@@ -181,7 +183,8 @@ Code comments cite these numbers; the full account of each is in
 1. **Quote camelCase columns and aliases.** Folding is silent; `node tools/key-contract.js`
    finds folded aliases with camelCase readers. Sometimes the folded name is the right one
    to read.
-1a. **`req.user.email` does not exist.** Use `userEmail(req.user)`.
+1a. **`req.user` used to be the raw Auth0 Profile**, with no `email`; it is our own
+   `SessionUser` now. Old sessions are upgraded in `deserializeUser` until 1 Jan 2027.
 1b. **Never build a URL from `req.get('host')`.** Use `utils/canonical.js`.
 1bb. **`/healthz` never reaches the container**; health is `/health`. Curl a new endpoint
    in production.

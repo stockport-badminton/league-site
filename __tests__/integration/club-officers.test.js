@@ -15,11 +15,10 @@ const ClubOfficers = require('../../models/clubOfficers');
 const Club = require('../../models/club');
 const app = require('../../app');
 
-const ROLE = 'https://my-app.example.com/role';
-const user = (email, json = {}) => ({ id: email, displayName: email, emails: [{ value: email }], _json: { email, ...json } });
-const SUPERADMIN = user('rs@example.invalid', { [ROLE]: 'superadmin', 'https://my-app.example.com/club': 'All' });
+const user = (email, json = {}) => ({ id: email, name: email, email, ...json });
+const SUPERADMIN = user('rs@example.invalid', { role: 'superadmin', club: null });
 const SECRETARY = user('sec@example.invalid');
-const CLUB_ADMIN = user('admin@example.invalid', { [ROLE]: 'admin', 'https://my-app.example.com/club': 'Aardvark BC' });
+const CLUB_ADMIN = user('admin@example.invalid', { role: 'admin', club: 'Aardvark BC' });
 
 const CLUB = 9001;
 const p = (id, name, extra = {}) => ({ id, name, clubId: CLUB, teamId: 1, teamClubId: CLUB, clubSecretary: false,
@@ -70,7 +69,7 @@ describe('who gets in', () => {
   });
 
   it('refuses a login whose address is unverified, even if it matches', async () => {
-    mockCurrentUser = user('sec@example.invalid', { email_verified: false });
+    mockCurrentUser = user('sec@example.invalid', { emailVerified: false });
     expect((await request(app).get(`/club-officers/${CLUB}`)).status).toBe(403);
     expect(ClubOfficers.secretaryClubs).not.toHaveBeenCalled();
   });

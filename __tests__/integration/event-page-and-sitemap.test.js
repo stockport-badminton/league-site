@@ -18,7 +18,7 @@ jest.mock('axios');
 // that sets req.user locally; here it sets whoever the test names, or nobody.
 let mockUser = null;
 jest.mock('../../middleware/devMode', () => (req, res, next) => { if (mockUser) req.user = mockUser; next(); });
-const userFor = (role, club) => ({ id: 'auth0|t', _json: { 'https://my-app.example.com/role': role, 'https://my-app.example.com/club': club } });
+const userFor = (role, club) => ({ id: 'auth0|t', role: role, club: club });
 
 const Fixture = require('../../models/fixture');
 const Division = require('../../models/division');
@@ -335,7 +335,7 @@ describe('GET /event/:id — preview, prediction and report', () => {
   // Who played is a club's business (the results page shows its Details link to admins only):
   // a superadmin, or someone signed in for either club, gets the link; nobody else does.
   it.each([
-    ['a superadmin', userFor('superadmin', 'All'), true],
+    ['a superadmin', userFor('superadmin', null), true],
     ['the home club', userFor('admin', 'Manor'), true],
     ['the away club', userFor('admin', 'Parrswood'), true],
     ['another club', userFor('admin', 'Mellor'), false],

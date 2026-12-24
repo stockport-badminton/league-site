@@ -43,23 +43,19 @@ const app = require('../../app');
 
 const SUPERADMIN = {
   id: 'auth0|super',
-  displayName: 'Results Secretary',
+  name: 'Results Secretary',
   email: 'results@example.com',
-  _json: {
-    'https://my-app.example.com/role': 'superadmin',
-    'https://my-app.example.com/club': 'All',
-  },
+  role: 'superadmin',
+  club: null,
 };
 
 function clubAdmin(club) {
   return {
     id: 'auth0|admin',
-    displayName: 'Club Admin',
+    name: 'Club Admin',
     email: 'admin@example.com',
-    _json: {
-      'https://my-app.example.com/role': 'admin',
-      'https://my-app.example.com/club': club,
-    },
+    role: 'admin',
+    club: club,
   };
 }
 

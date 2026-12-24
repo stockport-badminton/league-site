@@ -62,9 +62,8 @@ exports.add = async function(req, res, next) {
       kind,
       value,
       note,
-      // utils/sessionUser, not req.user.email — that property does not exist on the
-      // passport-auth0 Profile, so every row written here has said 'admin' regardless of
-      // who added it.
+      // Rows written before 17 Sep 2026 all say 'admin': the address was read from a
+      // property the old session user did not have (gotcha 1a, utils/sessionUser.js).
       createdBy: userEmail(req.user) || 'admin',
     });
     res.redirect('/admin/spam?msg=' + encodeURIComponent('Added ' + kind + ' ' + value));

@@ -52,13 +52,13 @@ const Player = require('../../models/players');
 const app = require('../../app');
 
 const SUPERADMIN = {
-  id: 'auth0|super', displayName: 'Results Secretary',
-  emails: [{ value: 'results@example.com' }],
-  _json: { 'https://my-app.example.com/role': 'superadmin', 'https://my-app.example.com/club': 'All' },
+  id: 'auth0|super', name: 'Results Secretary',
+  email: 'results@example.com',
+  role: 'superadmin', club: null,
 };
 const CLUB_ADMIN = {
-  id: 'auth0|admin', displayName: 'Club Admin',
-  _json: { 'https://my-app.example.com/role': 'admin', 'https://my-app.example.com/club': 'Dome' },
+  id: 'auth0|admin', name: 'Club Admin',
+  role: 'admin', club: 'Dome',
 };
 
 const CLUBS = [{ id: 49, name: 'Cheadle Hulme' }, { id: 51, name: 'Disley' }, { id: 52, name: 'Dome' }];

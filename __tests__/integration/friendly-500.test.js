@@ -45,7 +45,7 @@ jest.mock('../../db_connect', () => ({
 // Signed in as the league office: these tests are about the error pages, and the player
 // APIs answer only a signed-in user with a club (or a superadmin).
 jest.mock('../../middleware/secured', () => (req, res, next) => {
-  req.user = req.user || { id: 't', _json: { 'https://my-app.example.com/role': 'superadmin', 'https://my-app.example.com/club': 'All' } };
+  req.user = req.user || { id: 't', role: 'superadmin', club: null };
   next();
 });
 

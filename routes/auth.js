@@ -42,9 +42,7 @@ router.get('/logout', access.public, function(req, res, next) {
 });
 
 router.get('/user', access.member, async function(req, res) {
-  const { _raw, _json, userProfile } = req.user;
   res.render('user', {
-    userProfile: JSON.stringify(userProfile, null, 2),
     static_path: '/static',
     pageTitle: 'User Profile',
     pageDescription: 'User Profile',

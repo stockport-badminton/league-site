@@ -27,8 +27,8 @@ const Player = require('../../models/players');
 const app = require('../../app');
 
 const adminOf = club => ({
-  id: 'auth0|test', displayName: 'Test Admin', emails: [{ value: 'admin@example.invalid' }],
-  _json: { 'https://my-app.example.com/role': 'admin', 'https://my-app.example.com/club': club },
+  id: 'auth0|test', name: 'Test Admin', email: 'admin@example.invalid',
+  role: 'admin', club: club,
 });
 
 beforeEach(() => {

@@ -5,11 +5,8 @@
 const access = require('../../middleware/access');
 const requireCronCaller = require('../../middleware/requireCronCaller');
 
-const ROLE = 'https://my-app.example.com/role';
-const CLUB = 'https://my-app.example.com/club';
-const MESSER = 'https://my-app.example.com/messeradmin';
 
-function user(json) { return { _json: json }; }
+function user(json) { return { ...json }; }
 
 function req(over = {}) {
   return {
@@ -41,9 +38,9 @@ function run(mw, rq) {
   });
 }
 
-const SUPER = user({ [ROLE]: 'superadmin', [CLUB]: 'All' });
-const CAPTAIN = user({ [ROLE]: 'admin', [CLUB]: 'Dome' });
-const MESSER_ADMIN = user({ [ROLE]: 'admin', [CLUB]: 'Dome', [MESSER]: true });
+const SUPER = user({ role: 'superadmin', club: null });
+const CAPTAIN = user({ role: 'admin', club: 'Dome' });
+const MESSER_ADMIN = user({ role: 'admin', club: 'Dome', messerAdmin: true });
 
 const savedEnv = { ...process.env };
 afterEach(() => { process.env = { ...savedEnv }; });

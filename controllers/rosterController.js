@@ -188,8 +188,8 @@ function viewBase(req, extra) {
 exports.club_picker = async function(req, res, next) {
   try {
     if (!isSuperAdmin(req)) {
-      const own = req.user && req.user._json && req.user._json['https://my-app.example.com/club']
-      if (own && own !== 'All') {
+      const own = req.user && req.user.club
+      if (own) {
         return res.redirect('/manage-players/club-' + encodeURIComponent(own))
       }
       const err = new Error("You aren't attached to a club, so there's no roster to show")
@@ -581,11 +581,9 @@ exports.api_transfer_request = async function(req, res, next) {
     if (!dest) return next(Object.assign(new Error('No such team'), { status: 404 }))
     assertClubAccess(req, dest.clubName)
 
-    // Both read through utils/sessionUser. `req.user.email` does not exist — req.user is
-    // the raw passport-auth0 Profile, which carries `emails: [{ value }]` — so
-    // `requesterEmail` was undefined on every transfer request ever sent, and the replyTo
-    // below has always been the league address alone. The club could not reply to the
-    // person asking, which is the whole reason that second address is there.
+    // Until Sep 2026 `requesterEmail` was read from a property the old session user did
+    // not have (gotcha 1a), so the replyTo below was the league address alone and the club
+    // could not reply to the person asking — the whole reason that second address is there.
     const requester = (req.user && (userDisplayName(req.user) || userEmail(req.user))) || 'a club admin'
     const requesterEmail = userEmail(req.user)
 

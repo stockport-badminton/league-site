@@ -47,9 +47,7 @@ const Registration = require('../../models/clubRegistration');
 const documents = require('../../controllers/documentsController');
 const app = require('../../app');
 
-const SUPERADMIN = { displayName: 'Neil', _json: {
-  'https://my-app.example.com/role': 'superadmin',
-} };
+const SUPERADMIN = { name: 'Neil', role: 'superadmin' };
 
 // A club as models/clubRegistration.getStatus reports one.
 const club = (over = {}) => ({
@@ -155,8 +153,7 @@ describe('POST /admin/registrations/:club/chase', () => {
   });
 
   it('is superadmin only', async () => {
-    mockCurrentUser = { displayName: 'Captain', _json: {
-      'https://my-app.example.com/role': 'captain' } };
+    mockCurrentUser = { name: 'Captain', role: 'captain' };
     const res = await request(app).post('/admin/registrations/42/chase');
     expect(res.status).toBeGreaterThanOrEqual(400);
     expect(ses.sendRawEmail).not.toHaveBeenCalled();

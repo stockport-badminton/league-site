@@ -88,17 +88,16 @@
                   <a class="dropdown-item" href="/messer-scorecard-beta">Enter Messer Result</a>
                   <a class="dropdown-item" href="/admin/results/All">Results Detail</a>
                   <%
-                    /* The club claim is a club name for an admin, but the literal
-                       string 'All' for a superadmin (see app.js) — who has no one
-                       club. Building these links from it unconditionally gave the
-                       superadmin /manage-players/club-All and
-                       /forms/*-registration/All/prefilled, none of which can resolve;
-                       the registration ones were Sentry NODE-S. A superadmin gets the
-                       blank forms and the club picker instead. */
-                    var navClub = locals.user._json['https://my-app.example.com/club'];
-                    var hasOwnClub = navClub && navClub !== 'All';
+                    /* user.club is a club name for an admin and null for a superadmin,
+                       who has no one club (utils/sessionUser.js). It was the literal
+                       string 'All' until Dec 2026, and building these links from it gave
+                       /manage-players/club-All and /forms/*-registration/All/prefilled
+                       (Sentry NODE-S). A superadmin gets the blank forms and the club
+                       picker instead. */
+                    var navClub = locals.user.club;
+                    var hasOwnClub = !!navClub;
                   %>
-                  <% if (locals.user._json['https://my-app.example.com/secretary']) { %>
+                  <% if (locals.user.secretary) { %>
                     <a class="dropdown-item" href="/club-officers">Club Officers</a>
                   <% } %>
                   <% if (hasOwnClub) { %>
@@ -111,14 +110,14 @@
                       repeating them here would just duplicate the menu. A superadmin
                       reaches a specific club's roster via Team Management below. %>
                   <% 
-                    if(locals.user._json['https://my-app.example.com/messeradmin']) { %>
+                    if(locals.user.messerAdmin) { %>
                       <a class="dropdown-item" href="/messer-results">Messer Results</a>
                       <a class="dropdown-item" href="/admin/messer-bracket">Messer Bracket Setup</a>
                       <a class="dropdown-item" href="/admin/league-events">Messer &amp; Event Dates</a>
                    <% }
                   %>
                   <%
-                    if(locals.user._json['https://my-app.example.com/role'] == 'superadmin') { %>
+                    if(locals.user.role == 'superadmin') { %>
                       <%# Only the weekly pages, then everything else on /admin. This was all
                           23 tools, and the navbar is fixed-top, so a dropdown longer than
                           the window cannot be scrolled — the newest items were out of reach

@@ -35,8 +35,8 @@ function runPostHog(html, { pathname, servedByUs = true, fireLoad = true, readyS
 }
 
 const PROD = { NODE_ENV: 'production', POSTHOG_KEY: KEY };
-const CAPTAIN = { user_id: 'auth0|captain' };
-const SUPERADMIN = { user_id: 'auth0|admin', _json: { 'https://my-app.example.com/role': 'superadmin' } };
+const CAPTAIN = { id: 'auth0|captain' };
+const SUPERADMIN = { id: 'auth0|admin', role: 'superadmin' };
 
 describe('PostHog', () => {
   const captain = renderHeader(PROD, CAPTAIN);
@@ -100,12 +100,10 @@ describe('PostHog', () => {
   // to close the tag.
   it('tags a club admin with their role and club, and a messer admin as such', () => {
     const admin = {
-      user_id: 'auth0|sec',
-      _json: {
-        'https://my-app.example.com/role': 'admin',
-        'https://my-app.example.com/club': 'Manor</script><script>alert(1)',
-        'https://my-app.example.com/messeradmin': true,
-      },
+      id: 'auth0|sec',
+      role: 'admin',
+      club: 'Manor</script><script>alert(1)',
+      messerAdmin: true,
     };
     const html = renderHeader(PROD, admin);
     expect(html).not.toMatch(/Manor<\/script>/);

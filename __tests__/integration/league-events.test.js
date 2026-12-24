@@ -5,7 +5,7 @@ const request = require('supertest');
 // pushed onto every result of Fixture.getFixtureDetails.
 let mockClaims = null;
 jest.mock('../../middleware/devMode', () => (req, res, next) => {
-  if (mockClaims) req.user = { id: 'auth0|test', displayName: 'Test User', nickname: 'test', _json: mockClaims };
+  if (mockClaims) req.user = { id: 'auth0|test', name: 'Test User', ...mockClaims };
   next();
 });
 jest.mock('../../middleware/secured', () => (req, res, next) =>
@@ -23,8 +23,8 @@ const Fixture = require('../../models/fixture');
 const app = require('../../app');
 
 // A messer admin is usually a captain too; the flag, not the role, is what admits them.
-const MESSER_ADMIN = { 'https://my-app.example.com/role': 'captain', 'https://my-app.example.com/messeradmin': true };
-const CAPTAIN = { 'https://my-app.example.com/role': 'captain' };
+const MESSER_ADMIN = { role: 'captain', messerAdmin: true };
+const CAPTAIN = { role: 'captain' };
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -173,7 +173,7 @@ describe('the fixtures list', () => {
   });
 
   it('a superadmin gets no Rearrange, Concede or date-edit links on them', async () => {
-    mockClaims = { 'https://my-app.example.com/role': 'superadmin', 'https://my-app.example.com/club': 'All' };
+    mockClaims = { role: 'superadmin', club: null };
     LeagueEvent.getForSeason.mockResolvedValue([FINALS]);
     Fixture.getFixtureDetails.mockResolvedValue([]);
     const res = await request(app).get('/admin/results/season-20262027');

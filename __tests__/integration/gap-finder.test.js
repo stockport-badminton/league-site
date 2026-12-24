@@ -12,8 +12,8 @@ jest.mock('../../utils/gapFinder', () => ({ load: jest.fn() }));
 const GapFinder = require('../../utils/gapFinder');
 const app = require('../../app');
 
-const SUPERADMIN = { id: 'a', displayName: 'Results Secretary', _json: { 'https://my-app.example.com/role': 'superadmin', 'https://my-app.example.com/club': 'All' } };
-const CLUB_ADMIN = { id: 'b', displayName: 'Club Admin', _json: { 'https://my-app.example.com/role': 'admin', 'https://my-app.example.com/club': 'Shell' } };
+const SUPERADMIN = { id: 'a', name: 'Results Secretary', role: 'superadmin', club: null };
+const CLUB_ADMIN = { id: 'b', name: 'Club Admin', role: 'admin', club: 'Shell' };
 
 const DATA = {
   season: '20262027', today: '2026-11-15', tamesideStatus: 'ok',

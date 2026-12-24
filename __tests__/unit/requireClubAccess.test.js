@@ -1,12 +1,11 @@
 const requireClubAccess = require('../../middleware/requireClubAccess');
-const { assertClubAccess, requireSuperAdmin, isSuperAdmin, CLUB_CLAIM, ROLE_CLAIM } =
-  requireClubAccess;
+const { assertClubAccess, requireSuperAdmin, isSuperAdmin, ownClub } = requireClubAccess;
 
 // The hole this closes: every roster write used to sit behind `secured` alone,
 // which only proves someone is logged in. A captain at one club could rewrite any
 // other club's players — or any table at all, via /player/batch-update.
-function userWith(claims) {
-  return { displayName: 'Test User', _json: claims || {} };
+function userWith(fields) {
+  return { name: 'Test User', role: null, club: null, ...(fields || {}) };
 }
 
 describe('requireClubAccess', () => {
@@ -20,35 +19,35 @@ describe('requireClubAccess', () => {
 
   describe('assertClubAccess', () => {
     it('lets a club admin through for their own club', () => {
-      req.user = userWith({ [CLUB_CLAIM]: 'Shell' });
+      req.user = userWith({ club: 'Shell' });
       expect(() => assertClubAccess(req, 'Shell')).not.toThrow();
     });
 
     it('blocks a club admin from another club', () => {
-      req.user = userWith({ [CLUB_CLAIM]: 'Shell' });
+      req.user = userWith({ club: 'Shell' });
       expect(() => assertClubAccess(req, 'College Green')).toThrow(/access to College Green/);
     });
 
     it('attaches a 403 status so the error handler does not render a 500', () => {
-      req.user = userWith({ [CLUB_CLAIM]: 'Shell' });
+      req.user = userWith({ club: 'Shell' });
       let caught;
       try { assertClubAccess(req, 'College Green'); } catch (err) { caught = err; }
       expect(caught.status).toBe(403);
     });
 
-    // 'All' is the marker the Auth0 strategy sets for a superadmin, who has no one
-    // club of their own.
-    it('lets the All club claim through for any club', () => {
-      req.user = userWith({ [CLUB_CLAIM]: 'All' });
-      expect(() => assertClubAccess(req, 'Anything')).not.toThrow();
+    // Until Dec 2026 a superadmin's club was the string 'All', and that string alone
+    // opened every club. Only the role does now; a superadmin's club is null.
+    it("no longer treats a club called 'All' as every club", () => {
+      req.user = userWith({ role: 'admin', club: 'All' });
+      expect(() => assertClubAccess(req, 'Anything')).toThrow();
     });
 
     it('lets a superadmin through even with no club claim', () => {
-      req.user = userWith({ [ROLE_CLAIM]: 'superadmin' });
+      req.user = userWith({ role: 'superadmin' });
       expect(() => assertClubAccess(req, 'College Green')).not.toThrow();
     });
 
-    it('blocks a user with no claims at all', () => {
+    it('blocks a user with no role and no club', () => {
       req.user = userWith({});
       expect(() => assertClubAccess(req, 'Shell')).toThrow();
     });
@@ -59,12 +58,12 @@ describe('requireClubAccess', () => {
 
     // Guards against a club-less URL being read as "any club".
     it('blocks when the club is missing from the URL', () => {
-      req.user = userWith({ [CLUB_CLAIM]: 'Shell' });
+      req.user = userWith({ club: 'Shell' });
       expect(() => assertClubAccess(req, undefined)).toThrow();
     });
 
     it('is case- and whitespace-sensitive rather than fuzzy', () => {
-      req.user = userWith({ [CLUB_CLAIM]: 'Shell' });
+      req.user = userWith({ club: 'Shell' });
       expect(() => assertClubAccess(req, 'shell')).toThrow();
       expect(() => assertClubAccess(req, 'Shell ')).toThrow();
     });
@@ -72,14 +71,14 @@ describe('requireClubAccess', () => {
 
   describe('as route middleware', () => {
     it('calls next with no argument when allowed', () => {
-      req.user = userWith({ [CLUB_CLAIM]: 'Shell' });
+      req.user = userWith({ club: 'Shell' });
       req.params.club = 'Shell';
       requireClubAccess(req, res, next);
       expect(next).toHaveBeenCalledWith();
     });
 
     it('calls next with a 403 error when denied', () => {
-      req.user = userWith({ [CLUB_CLAIM]: 'Shell' });
+      req.user = userWith({ club: 'Shell' });
       req.params.club = 'College Green';
       requireClubAccess(req, res, next);
       expect(next).toHaveBeenCalledTimes(1);
@@ -90,7 +89,7 @@ describe('requireClubAccess', () => {
 
   describe('requireSuperAdmin', () => {
     it('allows a superadmin', () => {
-      req.user = userWith({ [ROLE_CLAIM]: 'superadmin' });
+      req.user = userWith({ role: 'superadmin' });
       requireSuperAdmin(req, res, next);
       expect(next).toHaveBeenCalledWith();
     });
@@ -98,7 +97,7 @@ describe('requireClubAccess', () => {
     // A club admin managing their own roster is not enough for the site-wide
     // endpoints (creating players outside the roster flow, cross-club transfers).
     it('rejects a club admin', () => {
-      req.user = userWith({ [ROLE_CLAIM]: 'admin', [CLUB_CLAIM]: 'Shell' });
+      req.user = userWith({ role: 'admin', club: 'Shell' });
       requireSuperAdmin(req, res, next);
       expect(next.mock.calls[0][0].status).toBe(403);
     });
@@ -109,14 +108,21 @@ describe('requireClubAccess', () => {
     });
   });
 
-  // Takes the request, not the user — it reads req.user._json, the same claims the
-  // rest of the app reads.
+  // Takes the request, not the user.
   describe('isSuperAdmin', () => {
     it('is true only for the superadmin role', () => {
-      expect(isSuperAdmin({ user: userWith({ [ROLE_CLAIM]: 'superadmin' }) })).toBe(true);
-      expect(isSuperAdmin({ user: userWith({ [ROLE_CLAIM]: 'admin' }) })).toBe(false);
+      expect(isSuperAdmin({ user: userWith({ role: 'superadmin' }) })).toBe(true);
+      expect(isSuperAdmin({ user: userWith({ role: 'admin' }) })).toBe(false);
       expect(isSuperAdmin({ user: userWith({}) })).toBe(false);
       expect(isSuperAdmin({})).toBe(false);
+    });
+  });
+
+  describe('ownClub', () => {
+    it("is an admin's club, and null for everyone else", () => {
+      expect(ownClub({ user: userWith({ role: 'admin', club: 'Shell' }) })).toBe('Shell');
+      expect(ownClub({ user: userWith({ role: 'superadmin' }) })).toBeNull();
+      expect(ownClub({})).toBeNull();
     });
   });
 });

@@ -19,7 +19,7 @@ const { canonicalFor, divisionTablePath, divisionResultsPath, clubPath, eventPat
 const TeamStrength = require('../models/teamStrength');
 const League = require('../models/league');
 const { buildPreview } = require('../utils/fixturePreview');
-const { isSuperAdmin, mayActForEither, CLUB_CLAIM } = require('../middleware/requireClubAccess');
+const { isSuperAdmin, mayActForEither } = require('../middleware/requireClubAccess');
 const { isMesserAdmin } = require('../utils/sessionUser');
 const { isReminderDue } = require('../utils/scorecardReminder');
 
@@ -83,10 +83,10 @@ exports.get_fixture_players_details = async function(req, res, next) {
     const active = (res.locals.filterBar && res.locals.filterBar.active) || {}
     var searchObj = {}
     for (const key of ['season', 'club', 'team']) if (active[key]) searchObj[key] = active[key]
-    const ownClub = req.user && req.user._json ? req.user._json[CLUB_CLAIM] : undefined
+    const ownClub = (req.user && req.user.club) || null
     // The Messer admin reads every club's line-ups, as the superadmin does: checking who
     // has played for which team is how Messer eligibility is decided (Nov 2026).
-    if (!isSuperAdmin(req) && ownClub !== 'All' && !isMesserAdmin(req.user)) {
+    if (!isSuperAdmin(req) && !isMesserAdmin(req.user)) {
       if (!ownClub || (searchObj.club !== undefined && searchObj.club !== ownClub)) {
         const err = new Error(ownClub ? `You can see ${ownClub}'s line-ups only` : 'Line-ups are open to club officers')
         err.status = 403
@@ -427,8 +427,8 @@ exports.fixture_detail_byDivision = async function(req, res, next) {
   }
 
   function applyAdminRole(renderObject, req) {
-    if (req.path.search('admin') != -1 && req.user._json["https://my-app.example.com/role"] !== undefined) {
-      const role = req.user._json["https://my-app.example.com/role"]
+    if (req.path.search('admin') != -1 && req.user && req.user.role) {
+      const role = req.user.role
       if (role == "admin" || role == "superadmin") {
         renderObject.admin = true
         renderObject.superadmin = role == "superadmin"
@@ -492,10 +492,8 @@ exports.fixture_detail_byDivision = async function(req, res, next) {
         const [key, value] = str.split("-");
         return { ...acc, [key]: value };
       }, {});
-      if (req.path.search('admin') != -1 && req.user._json["https://my-app.example.com/role"] == "admin") {
-        if (req.user._json["https://my-app.example.com/club"] != "All" && req.user._json["https://my-app.example.com/club"] !== undefined) {
-          searchObj.club = req.user._json["https://my-app.example.com/club"]
-        }
+      if (req.path.search('admin') != -1 && req.user && req.user.role == "admin" && req.user.club) {
+        searchObj.club = req.user.club
       }
       const result = await withEvents(await Fixture.getFixtureDetails(searchObj), searchObj);
       const nearestFixture = getNearestFixture(result)

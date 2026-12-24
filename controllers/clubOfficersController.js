@@ -37,7 +37,7 @@ exports.index = async function(req, res, next) {
     if (isSuperAdmin(req)) {
       clubs = (await Club.getAll()).map(c => ({ clubId: c.id, clubName: c.name }))
     } else {
-      const email = req.user && req.user._json && req.user._json.email_verified === false ? null : userEmail(req.user)
+      const email = req.user && req.user.emailVerified === false ? null : userEmail(req.user)
       clubs = await ClubOfficers.secretaryClubs(email)
       if (clubs.length === 1) return res.redirect(`/club-officers/${clubs[0].clubId}`)
     }

@@ -63,10 +63,8 @@ const app = require('../../app');
 
 const SUPERADMIN = {
   id: 'auth0|boss',
-  _json: {
-    'https://my-app.example.com/role': 'superadmin',
-    'https://my-app.example.com/club': 'All',
-  },
+  role: 'superadmin',
+  club: null,
 };
 
 // A logged-in captain is NOT enough. `secured` alone would have admitted this user, which
@@ -74,10 +72,8 @@ const SUPERADMIN = {
 // fixture.
 const CAPTAIN = {
   id: 'auth0|captain',
-  _json: {
-    'https://my-app.example.com/role': 'captain',
-    'https://my-app.example.com/club': 'Mellor',
-  },
+  role: 'captain',
+  club: 'Mellor',
 };
 
 const GOOD_TOKEN = 'a'.repeat(64);

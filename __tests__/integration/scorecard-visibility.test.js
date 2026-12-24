@@ -19,7 +19,7 @@ jest.mock('axios');
 const Fixture = require('../../models/fixture');
 const app = require('../../app');
 
-const userFor = (role, club) => ({ id: 'auth0|t', _json: { 'https://my-app.example.com/role': role, 'https://my-app.example.com/club': club } });
+const userFor = (role, club) => ({ id: 'auth0|t', role: role, club: club });
 const GAME = { date: new Date(2026, 9, 21), homeTeam: 'Mellor A', awayTeam: 'Disley A', homePlayer1: 'Pat One', homePlayer2: 'Sam Two',
   awayPlayer1: 'Alex Three', awayPlayer2: 'Jo Four', homeScore: 21, awayScore: 15, totalHomeScore: 12, totalAwayScore: 6 };
 
@@ -39,7 +39,7 @@ it('sends a signed-out visitor to log in, tells crawlers to stay out, and reads 
 });
 
 it.each([
-  ['a superadmin', userFor('superadmin', 'All')],
+  ['a superadmin', userFor('superadmin', null)],
   ['the home club', userFor('admin', 'Mellor')],
   ['the away club', userFor('admin', 'Disley')],
 ])('shows the scorecard to %s, privately', async (who, user) => {

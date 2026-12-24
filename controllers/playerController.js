@@ -28,19 +28,18 @@ const { buildMissedThreeNotice } = require('../utils/missedThreeEmail');
 const mailer = require('../utils/mailer');
 const { rateFixtureGames } = require('../utils/eloChain');
 
-const { isSuperAdmin } = require('../middleware/requireClubAccess');
+const { isSuperAdmin, ownClub } = require('../middleware/requireClubAccess');
 const TeamStrength = require('../models/teamStrength');
 const strengthModel = require('../utils/teamStrength');
 
 // Whose players a viewer may see in the stats pages, the ELO chart and a player's own
-// page: null for a superadmin (club 'All', everyone), otherwise their own club's name.
+// page: null for a superadmin (everyone), otherwise their own club's name.
 // Throws 403 for a signed-in user with no club. Owner's rule, Nov 2026: own club only.
 // Until then only the role 'admin' was narrowed, as "a convenience default, not a hard
 // boundary", and anyone else signed in saw every club's players.
 function ownClubOf(req) {
-  const claims = (req.user && req.user._json) || {};
-  const club = claims['https://my-app.example.com/club'];
-  if (isSuperAdmin(req) || club === 'All') return null;
+  if (isSuperAdmin(req)) return null;
+  const club = ownClub(req);
   if (!club) {
     const err = new Error('Player pages are open to club members once your club is set');
     err.status = 403;

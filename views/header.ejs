@@ -17,23 +17,22 @@
       // (logged in with no role). `club` is only known for an admin, because only the
       // admin claim carries one (app.js login strategy).
       var loggedIn = typeof user !== 'undefined';
-      var phClaims = (loggedIn && user._json) || {};
-      var phRole = loggedIn ? (phClaims['https://my-app.example.com/role'] || 'member') : null;
+      var phRole = loggedIn ? (user.role || 'member') : null;
       var monitoring = {
         expectedHost: siteOrigin().replace(/^https?:\/\//, ''),
         posthog: config.POSTHOG_KEY ? {
           key: config.POSTHOG_KEY,
           loggedIn: loggedIn,
           isSuperadmin: phRole === 'superadmin',
-          accountId: loggedIn ? String(user.user_id) : null,
+          accountId: loggedIn ? String(user.id) : null,
           role: phRole,
-          club: phRole === 'admin' ? (phClaims['https://my-app.example.com/club'] || null) : null,
-          messerAdmin: phClaims['https://my-app.example.com/messeradmin'] === true,
+          club: phRole === 'admin' ? (user.club || null) : null,
+          messerAdmin: loggedIn && user.messerAdmin === true,
         } : null,
         // Browser errors go to POST /client-error (utils/clientErrors.js) from every
         // visitor, with the account id when there is one. Sentry's browser SDK, which this
         // replaced in Dec 2026, reported logged-in pages only.
-        errors: { environment: config.NODE_ENV || 'production', account: loggedIn ? String(user.user_id) : null },
+        errors: { environment: config.NODE_ENV || 'production', account: loggedIn ? String(user.id) : null },
       };
     }
     %>

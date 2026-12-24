@@ -2,7 +2,7 @@ const request = require('supertest');
 
 // Auth bypass — injects a fake authenticated user so secured() calls next()
 jest.mock('../../middleware/secured', () => (req, res, next) => {
-  req.user = { id: 'auth0|test', displayName: 'Test User', emails: [{ value: 'test@test.com' }] };
+  req.user = { id: 'auth0|test', name: 'Test User', email: 'test@test.com' };
   next();
 });
 
@@ -17,10 +17,8 @@ jest.mock('passport', () => {
   actual.session = () => (req, res, next) => {
     req.user = {
       id: 'auth0|boss',
-      _json: {
-        'https://my-app.example.com/role': 'superadmin',
-        'https://my-app.example.com/club': 'All',
-      },
+      role: 'superadmin',
+      club: null,
     };
     req.isAuthenticated = () => true;
     next();

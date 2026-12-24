@@ -16,7 +16,7 @@
         <tr>
           <th>Name</th>
           <th>Contact</th>
-          <% if (typeof user !== 'undefined' && user['_json']['https://my-app.example.com/role'] == "superadmin") { %>
+          <% if (typeof user !== 'undefined' && user && user.role == "superadmin") { %>
             <th>Manage Players</th>
           <% } %>
           <th>Match Details</th>
@@ -61,7 +61,7 @@
               <% }
               %>
             </td>
-            <% if (typeof user !== 'undefined' && user['_json']['https://my-app.example.com/role'] == "superadmin") { %>
+            <% if (typeof user !== 'undefined' && user && user.role == "superadmin") { %>
               <td><a href="/manage-players/club-<%= row['name'] %>">Manage Players</a></th>
             <% } %>
             <td><% if (row.teams.length > 1){ 

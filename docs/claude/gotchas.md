@@ -45,23 +45,26 @@ Moved out of `CLAUDE.md`, word for word, so that file holds only the rules most 
    The fix reads `clubsecemail`, because `controllers/clubController.js` and
    `views/club-contact.ejs` already read every column of that query in lowercase and work:
    quoting the alias would have fixed one caller and broken the club contact page.
-1a. **`req.user.email` does not exist.** `req.user` is the raw passport-auth0 `Profile`,
-   cached whole in the session by `passport.serializeUser`. It carries `displayName`, `id`,
-   `emails: [{ value }]` and `_json` — and **no `email`**. The login strategy in `app.js`
-   reads `profile.emails[0].value`, so the shape was never in doubt; the spelling just looks
-   obvious. It fails in the worst available way: `undefined` is falsy, so every call site
-   had a `||` fallback beside it and quietly took the other branch. Nothing threw, nothing
-   logged, the feature simply did not exist — `rosterController` had been putting the
-   requester in a transfer email's `replyTo` so the club could reply to them, and had
-   always sent the league address alone; every `blocked_entry` row said `admin` rather than
-   who added it. **Use `userEmail(req.user)` from `utils/sessionUser.js`**, which also has
-   `userDisplayName` and `userLabel`. `__tests__/unit/session-user.test.js` fails if
-   `.user.email` reappears in `controllers/`, `models/`, `utils/`, `routes/` or
-   `middleware/` — it strips comments and strings first and self-tests that the stripper
-   still works, because a desynchronised scanner under-reports and so fails in the
-   direction that looks fine. It also builds a real `Profile` from the dependency and
-   asserts `.email` is undefined, so the premise is checked against passport-auth0 rather
-   than against this paragraph.
+1a. **`req.user` was the raw passport-auth0 `Profile` until 24 Dec 2026**, cached whole in
+   the session, with our roles written into Auth0's claim namespace on it
+   (`_json['https://my-app.example.com/role']`, `/club`, `/messeradmin`, `/secretary`) and
+   read back by that key in nineteen places. A `Profile` carries `displayName`, `id`,
+   `emails: [{ value }]` and `_json` — and **no `email`**, so `req.user.email` was undefined
+   on every request. It failed in the worst available way: `undefined` is falsy, so every
+   call site had a `||` fallback and quietly took the other branch — a transfer email's
+   `replyTo` had always been the league address alone, and every `blocked_entry` row said
+   `admin` (found 17 Sep 2026).
+   **REARCH-09 A** replaced the shape: the login strategy builds a `SessionUser`
+   (`utils/sessionUser.js`: `fromLogin`) and the session stores that. A superadmin's club
+   became null rather than the string `'All'`, which had built `/manage-players/club-All`
+   links (Sentry NODE-S). `deserializeUser` runs `upgrade()` on sessions stored in the old
+   shape so the deploy logged nobody out; sessions last ~24h, so remove that branch (and
+   its tests) after 1 Jan 2027. `__tests__/unit/session-user.test.js` builds a real
+   `Profile` from the dependency, pins both functions, and fails on `_json`, `emails`,
+   `displayName`, `nickname`, `user_id` or the claim URL being read from the session user
+   in app code or views (comments stripped first, with a self-test of the stripper).
+   Roles are read once at login: a change in the player table takes effect at the next
+   login (Neil, 24 Dec 2026: roles change too rarely to pay a per-request read).
 1b. **Never build a URL from `req.get('host')`.** Firebase Hosting rewrites `**` to
    Cloud Run and the Host header that arrives is the *Cloud Run* one — the requested
    host is passed separately, in `x-fh-requested-host`. Every canonical and `og:url`

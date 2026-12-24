@@ -5,7 +5,7 @@ const request = require('supertest');
 // visitor who is not logged in.
 let mockClaims = null;
 jest.mock('../../middleware/devMode', () => (req, res, next) => {
-  if (mockClaims) req.user = { id: 'auth0|test', displayName: 'Test User', _json: mockClaims };
+  if (mockClaims) req.user = { id: 'auth0|test', name: 'Test User', ...mockClaims };
   next();
 });
 jest.mock('../../middleware/secured', () => (req, res, next) =>
@@ -26,9 +26,9 @@ const Team = require('../../models/teams');
 const app = require('../../app');
 
 // A messer admin is usually a captain too; the flag, not the role, is what admits her.
-const MESSER_ADMIN = { 'https://my-app.example.com/role': 'captain', 'https://my-app.example.com/messeradmin': true };
-const SUPERADMIN = { 'https://my-app.example.com/role': 'superadmin' };
-const CAPTAIN = { 'https://my-app.example.com/role': 'captain' };
+const MESSER_ADMIN = { role: 'captain', messerAdmin: true };
+const SUPERADMIN = { role: 'superadmin' };
+const CAPTAIN = { role: 'captain' };
 
 const err = (code, status) => Object.assign(new Error(code), { code, status });
 

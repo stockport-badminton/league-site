@@ -19,9 +19,9 @@
     <% if (typeof admin !== 'undefined') { %>
     <div class="row col-12">
         <p>Welcome!<br />
-          <%= user.nickname %><br />
-          Club:<%= user._json["https://my-app.example.com/club"] %><br />
-          Role:<%= user._json["https://my-app.example.com/role"] %>
+          <%= user.name %><br />
+          Club:<%= user.club || 'All' %><br />
+          Role:<%= user.role %>
         </p>  
     </div>
       
@@ -184,7 +184,7 @@
                 comparison work would show every captain two links to nowhere. The fix is
                 to point them at /scorecard-beta and /populated-scorecard-beta/:id, or to
                 delete them; either is a decision about what captains should be offered. %>
-            <% if (user._json["https://my-app.example.com/club"] == 'All' || user._json["https://my-app.example.com/club"] == row['homeClubName']){ %>
+            <% if (user.role == 'superadmin' || user.club == row['homeClubName']){ %>
               <td><a href="/fixtures/edit/<%= row['id'] %>">Enter</a></td> 
             <% } 
             else { %>

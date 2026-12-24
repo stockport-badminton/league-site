@@ -21,7 +21,7 @@
 
 const { renderHeader, configBlock, runMonitoring, MONITORING } = require('../helpers/monitoring');
 
-const USER = { user_id: 'auth0|test' };
+const USER = { id: 'auth0|test' };
 const SITE = { protocol: 'https:', hostname: 'stockport-badminton.co.uk', pathname: '/results' };
 
 function servedByUs(html, location) {

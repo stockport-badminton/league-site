@@ -14,11 +14,11 @@ jest.mock('../../middleware/secured', () => (req, res, next) => {
 
 const SUPERADMIN = {
   id: 'auth0|boss',
-  _json: { 'https://my-app.example.com/role': 'superadmin', 'https://my-app.example.com/club': 'All' },
+  role: 'superadmin', club: null,
 };
 const CAPTAIN = {
   id: 'auth0|captain',
-  _json: { 'https://my-app.example.com/role': 'captain', 'https://my-app.example.com/club': 'Mellor' },
+  role: 'captain', club: 'Mellor',
 };
 
 jest.mock('../../models/fixture');

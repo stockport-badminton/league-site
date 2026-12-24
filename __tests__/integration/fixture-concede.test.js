@@ -31,11 +31,11 @@ const app = require('../../app');
 
 const SUPERADMIN = {
   id: 'auth0|boss',
-  _json: { 'https://my-app.example.com/role': 'superadmin', 'https://my-app.example.com/club': 'All' },
+  role: 'superadmin', club: null,
 };
 const CAPTAIN = {
   id: 'auth0|captain',
-  _json: { 'https://my-app.example.com/role': 'captain', 'https://my-app.example.com/club': 'Mellor' },
+  role: 'captain', club: 'Mellor',
 };
 
 const concede = (id, body) => request(app).post(`/admin/fixture/${id}/concede`).type('form').send(body);
@@ -131,7 +131,7 @@ describe('the admin results grid', () => {
   });
 
   it('shows a non-superadmin no concede controls', async () => {
-    mockCurrentUser = { id: 'auth0|admin', _json: { 'https://my-app.example.com/role': 'admin', 'https://my-app.example.com/club': 'All' } };
+    mockCurrentUser = { id: 'auth0|admin', role: 'admin', club: null };
     const res = await request(app).get('/admin/results/Premier');
     expect(res.status).toBe(200);
     expect(res.text).not.toMatch(/concede-link|concede-undo-link|concedeModal/);

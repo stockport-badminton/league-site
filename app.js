@@ -407,6 +407,7 @@ app.use(bodyParser.urlencoded({ extended: false }));
 
 var Player = require('./models/players');
 var ClubOfficers = require('./models/clubOfficers');
+var SessionUser = require('./utils/sessionUser');
 
 var strategy = new Auth0Strategy(
   {
@@ -416,13 +417,10 @@ var strategy = new Auth0Strategy(
     callbackURL: config.AUTH0_CALLBACK_URL
   },
   function(accessToken, refreshToken, extraParams, profile, done) {
-    // Enrich the profile with role/club/messeradmin from the player table
-    // (Postgres, not Auth0 app_metadata, is now the source of truth for
-    // authorization — see migrations/008_player_auth_roles.sql). Writing to
-    // the same claim keys the rest of the app already reads means no other
-    // call site needs to change. The whole profile is cached in the session
-    // for its lifetime, so this is one DB query per login, not per request.
-    var email = profile.emails && profile.emails[0] && profile.emails[0].value;
+    // Our own session user (utils/sessionUser.js), built once here: roles come from the
+    // player table (migrations/008_player_auth_roles.sql), not Auth0, and are kept for the
+    // session's lifetime — one DB query per login, not per request (REARCH-09 A).
+    var email = SessionUser.profileEmail(profile);
     // Whether they are a club or match secretary only decides whether the nav offers the
     // Club Officers page; the page itself checks again on every request
     // (middleware/requireClubSecretary.js). So a failure here costs the link, not the login.
@@ -432,13 +430,7 @@ var strategy = new Auth0Strategy(
         return [];
       });
     Promise.all([Player.getAuthRoleByEmail(email), secretaryOf]).then(function(found) {
-      var authRow = found[0];
-      var role = authRow && authRow.role;
-      profile._json['https://my-app.example.com/role'] = role || undefined;
-      profile._json['https://my-app.example.com/club'] = role === 'superadmin' ? 'All' : (role === 'admin' ? authRow.clubName : undefined);
-      profile._json['https://my-app.example.com/messeradmin'] = !!(authRow && authRow.messerAdmin);
-      profile._json['https://my-app.example.com/secretary'] = found[1].length > 0;
-      done(null, profile);
+      done(null, SessionUser.fromLogin(profile, { authRow: found[0], secretary: found[1].length > 0 }));
     }).catch(function(err) { done(err); });
   }
 );
@@ -446,7 +438,9 @@ var strategy = new Auth0Strategy(
 passport.use(strategy);
 
 passport.serializeUser(function(user, done) { done(null, user); });
-passport.deserializeUser(function(user, done) { done(null, user); });
+// upgrade() turns a session stored before 24 Dec 2026 (the raw Auth0 Profile) into the
+// new shape, so nobody was logged out by the change. Remove it after 1 Jan 2027.
+passport.deserializeUser(function(user, done) { done(null, SessionUser.upgrade(user)); });
 
 var sess = {
   name: '__session',

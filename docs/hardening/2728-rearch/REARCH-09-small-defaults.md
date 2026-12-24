@@ -13,6 +13,19 @@ Three independent changes, grouped because each is small. Take them as separate 
 
 ## Part A — `req.user` is our own typed object
 
+**Done 24 Dec 2026.** `utils/sessionUser.js` (`// @ts-check`) defines `SessionUser`
+`{ id, email, name, emailVerified, role, club, messerAdmin, secretary, playerId }`;
+`fromLogin` builds it in the Auth0 strategy and the session stores it. A superadmin's `club`
+is null, not `'All'` — every `'All'` comparison went with it. `upgrade()` in
+`deserializeUser` converts sessions stored in the old shape; verified against a real
+old-shaped session row in the local store (a captain redirected to their own roster, 403 on
+`/admin`, the right nav). **Remove `upgrade()`'s old-shape branch and its tests after
+1 Jan 2027.** `session-user.test.js` now fails on `_json`, `emails`, `displayName`,
+`nickname`, `user_id` or the claim URL read from the session user in app code or views.
+The 55 test files that built old-shaped users were converted by a codemod.
+**Decision:** roles stay read once at login (Neil, 24 Dec: roles change too rarely to pay
+for a per-request read).
+
 **Window:** off-season preferred (it touches every logged-in request); in-season possible
 with the compatibility shim below.
 

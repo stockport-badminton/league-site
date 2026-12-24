@@ -26,18 +26,14 @@ const app = require('../../app');
 
 const SUPERADMIN = {
   id: 'auth0|boss',
-  _json: {
-    'https://my-app.example.com/role': 'superadmin',
-    'https://my-app.example.com/club': 'All',
-  },
+  role: 'superadmin',
+  club: null,
 };
 
 const CAPTAIN = {
   id: 'auth0|captain',
-  _json: {
-    'https://my-app.example.com/role': 'captain',
-    'https://my-app.example.com/club': 'Mellor',
-  },
+  role: 'captain',
+  club: 'Mellor',
 };
 
 const BODY = { homeTeam: 'Mellor A', awayTeam: 'Aerospace A', date: '2026-11-05' };
@@ -73,7 +69,7 @@ describe('POST /fixture/rearrangement — authorization', () => {
   });
 
   it("refuses a captain of one of the two teams — being involved is not being the secretary", async () => {
-    mockCurrentUser = { ...CAPTAIN, _json: { ...CAPTAIN._json, 'https://my-app.example.com/club': 'Mellor' } };
+    mockCurrentUser = { ...CAPTAIN, club: 'Mellor' };
 
     const res = await request(app).post('/fixture/rearrangement').type('form')
       .send({ ...BODY, homeTeam: 'Mellor A' });

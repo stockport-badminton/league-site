@@ -57,13 +57,13 @@ const SocialToken = require('../../models/socialToken');
 const threads = require('../../utils/threadsAuth');
 
 const SUPERADMIN = {
-  id: 'auth0|super', displayName: 'Results Secretary',
-  emails: [{ value: 'results@example.com' }],
-  _json: { 'https://my-app.example.com/role': 'superadmin', 'https://my-app.example.com/club': 'All' },
+  id: 'auth0|super', name: 'Results Secretary',
+  email: 'results@example.com',
+  role: 'superadmin', club: null,
 };
 const CAPTAIN = {
-  id: 'auth0|cap', displayName: 'A Captain', emails: [{ value: 'cap@example.com' }],
-  _json: { 'https://my-app.example.com/role': 'admin', 'https://my-app.example.com/club': 'Tatton' },
+  id: 'auth0|cap', name: 'A Captain', email: 'cap@example.com',
+  role: 'admin', club: 'Tatton',
 };
 
 const LEAGUE_ID = '28753684917596556';

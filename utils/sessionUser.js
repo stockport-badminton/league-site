@@ -1,44 +1,119 @@
-// Reading the signed-in user, in one place, because the obvious spelling is wrong.
+// @ts-check
+// The signed-in user: what `req.user` is, how it is built at login, and the readers.
 //
-// `req.user` is the raw `Profile` object from passport-auth0, cached whole in the session
-// by `passport.serializeUser` in app.js. **That object has no `email` property.** Its
-// constructor (node_modules/passport-auth0/lib/Profile.js) sets `displayName`, `id`,
-// `name`, `emails` and `_json`, and nothing else — an address arrives as
-// `emails: [{ value }]`, which is exactly how the login strategy itself reads it:
+// Until Dec 2026 (REARCH-09 part A) `req.user` was the raw passport-auth0 `Profile`, cached
+// whole in the session, with our own roles written into Auth0's claim namespace on it
+// (`_json['https://my-app.example.com/role']` and friends) and read back out by that key in
+// nineteen places. The shape bred gotcha 1a: a `Profile` has no `email` property (an address
+// arrives as `emails: [{ value }]`), so `req.user.email` was `undefined` on every request,
+// every caller had a `||` fallback beside it, and two features quietly never worked — a
+// transfer email's replyTo and the blocklist's "added by" (found 17 Sep 2026).
 //
-//     var email = profile.emails && profile.emails[0] && profile.emails[0].value;
+// Now the login strategy in app.js builds a SessionUser and the session stores that, so
+// `req.user.email` is the address and `req.user.role` is the role. `__tests__/unit/
+// session-user.test.js` fails on `_json[` or the claim URL anywhere in app code.
 //
-// So `req.user.email` is `undefined` on every request, and had been wherever it was
-// written. It fails in the worst available way: `undefined` is falsy, so every call site
-// had a `||` fallback or an `if` beside it and quietly took the other branch. Nothing
-// threw, nothing logged, and the feature simply did not exist.
-//
-// Found 17 Sep 2026 while adding the submitter's address to the draft-received email —
-// the new code was written with the same spelling and would have shipped doing nothing.
-// Two live call sites had it already:
-//
-//   - `rosterController` put the requester in a transfer email's `replyTo` so the club
-//     could reply to the person asking. It has always sent the league address only.
-//   - `spamAdminController` recorded who added a blocklist entry. Every row says 'admin'.
-//
-// `__tests__/unit/session-user.test.js` fails if `.user.email` reappears anywhere.
+// Roles are read ONCE, at login, and kept for the session (~24h). A role change in the
+// player table takes effect at the next login. Neil's decision, 24 Dec 2026: roles change
+// rarely enough that a per-request read is not worth its pooler slot.
 
-function userEmail(user) {
-  if (!user) return '';
-  const fromProfile = Array.isArray(user.emails) && user.emails[0] && user.emails[0].value;
+/**
+ * @typedef {object} SessionUser
+ * @property {string} id            Auth0 user id, e.g. 'auth0|abc' (the Management API key)
+ * @property {string} email         login address, '' if Auth0 gave none
+ * @property {string} name          display name, '' if none
+ * @property {boolean} emailVerified false only when Auth0 says the address is unverified
+ * @property {'superadmin' | 'admin' | null} role  player.role; null for a plain member
+ * @property {string | null} club   the club an admin acts for (a name); null for a
+ *                                  superadmin, who has no one club, and for members
+ * @property {boolean} messerAdmin  may run the Messer draw (player.messerAdmin)
+ * @property {boolean} secretary    a club or match secretary somewhere (offers the nav link
+ *                                  only; /club-officers checks again on every request)
+ * @property {number | null} playerId the player row the login matched, if any
+ */
+
+const ROLES = ['superadmin', 'admin'];
+
+/** @param {unknown} role @returns {'superadmin' | 'admin' | null} */
+function asRole(role) {
+  return ROLES.includes(/** @type {string} */ (role)) ? /** @type {'superadmin' | 'admin'} */ (role) : null;
+}
+
+/** @param {any} profile a passport-auth0 Profile @returns {string} */
+function profileEmail(profile) {
+  const fromProfile = Array.isArray(profile.emails) && profile.emails[0] && profile.emails[0].value;
   // `_json` is the raw Auth0 userinfo and carries `email` when that scope is granted.
-  // Second, not first: `emails` is what the strategy authenticates on, so preferring it
-  // keeps this agreeing with the row `Player.getAuthRoleByEmail` was looked up by.
-  const fromClaims = user._json && user._json.email;
+  // Second, not first: `emails` is what the strategy authenticates on.
+  const fromClaims = profile._json && profile._json.email;
   return String(fromProfile || fromClaims || '').trim();
 }
 
+/**
+ * Build the session user at login.
+ * @param {any} profile  the passport-auth0 Profile
+ * @param {{ authRow?: { id?: number, role?: string | null, messerAdmin?: number | boolean | null, clubName?: string | null } | null,
+ *           secretary?: boolean }} found  Player.getAuthRoleByEmail's row, and whether they hold a secretary office
+ * @returns {SessionUser}
+ */
+function fromLogin(profile, found) {
+  const authRow = found.authRow || null;
+  const role = asRole(authRow && authRow.role);
+  return {
+    id: String(profile.id || profile.user_id || ''),
+    email: profileEmail(profile),
+    name: String(profile.displayName || '').trim(),
+    emailVerified: !(profile._json && profile._json.email_verified === false),
+    role,
+    club: role === 'admin' && authRow && authRow.clubName ? authRow.clubName : null,
+    messerAdmin: !!(authRow && authRow.messerAdmin),
+    secretary: !!found.secretary,
+    playerId: authRow && authRow.id != null ? Number(authRow.id) : null,
+  };
+}
+
+const CLAIM = 'https://my-app.example.com/';
+
+/**
+ * The session as stored, in either shape, as a SessionUser. Sessions written before
+ * 24 Dec 2026 hold the enriched Profile, and the store is Postgres, so they survive the
+ * deploy; this upgrades them so nobody is logged out. Sessions last ~24h, so the old-shape
+ * branch can go once a few days have passed (remove it, and the test that pins it, after
+ * 1 Jan 2027).
+ * @param {any} stored
+ * @returns {SessionUser | null}
+ */
+function upgrade(stored) {
+  if (!stored || typeof stored !== 'object') return null;
+  if (!stored._json) return /** @type {SessionUser} */ (stored);
+  const claims = stored._json;
+  const role = asRole(claims[CLAIM + 'role']);
+  const club = claims[CLAIM + 'club'];
+  return {
+    id: String(stored.id || stored.user_id || ''),
+    email: profileEmail(stored),
+    name: String(stored.displayName || '').trim(),
+    emailVerified: claims.email_verified !== false,
+    role,
+    club: role === 'admin' && club && club !== 'All' ? String(club) : null,
+    messerAdmin: !!claims[CLAIM + 'messeradmin'],
+    secretary: !!claims[CLAIM + 'secretary'],
+    playerId: null,
+  };
+}
+
+/** @param {SessionUser | null | undefined} user */
+function userEmail(user) {
+  return String((user && user.email) || '').trim();
+}
+
+/** @param {SessionUser | null | undefined} user */
 function userDisplayName(user) {
-  return String((user && user.displayName) || '').trim();
+  return String((user && user.name) || '').trim();
 }
 
 // Name and address together, for the places that want to say who did something:
 // "Jane Captain (jane@example.com)", or just the address, or ''.
+/** @param {SessionUser | null | undefined} user */
 function userLabel(user) {
   const email = userEmail(user);
   const name = userDisplayName(user);
@@ -47,12 +122,11 @@ function userLabel(user) {
 }
 
 // A superadmin, or someone carrying the messer admin flag — who may run the Messer
-// draw. The flag is its own claim rather than a role, so a messer admin is usually a
+// draw. The flag is its own field rather than a role, so a messer admin is usually a
 // captain as well.
+/** @param {SessionUser | null | undefined} user */
 function isMesserAdmin(user) {
-  const claims = (user && user._json) || {};
-  return claims['https://my-app.example.com/role'] === 'superadmin' ||
-    !!claims['https://my-app.example.com/messeradmin'];
+  return !!user && (user.role === 'superadmin' || !!user.messerAdmin);
 }
 
-module.exports = { userEmail, userDisplayName, userLabel, isMesserAdmin };
+module.exports = { fromLogin, upgrade, profileEmail, userEmail, userDisplayName, userLabel, isMesserAdmin };

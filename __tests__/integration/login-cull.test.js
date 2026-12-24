@@ -33,8 +33,8 @@ const mailer = require('../../utils/mailer');
 const externalLeagues = require('../../utils/externalLeagues');
 const app = require('../../app');
 
-const SUPERADMIN = { id: 'a', displayName: 'Results Secretary', _json: { 'https://my-app.example.com/role': 'superadmin', 'https://my-app.example.com/club': 'All' } };
-const CLUB_ADMIN = { id: 'b', displayName: 'Club Admin', _json: { 'https://my-app.example.com/role': 'admin', 'https://my-app.example.com/club': 'Dome' } };
+const SUPERADMIN = { id: 'a', name: 'Results Secretary', role: 'superadmin', club: null };
+const CLUB_ADMIN = { id: 'b', name: 'Club Admin', role: 'admin', club: 'Dome' };
 
 const TOKEN = 'the-real-token';
 const daysAgo = n => new Date(Date.now() - n * 864e5).toISOString();

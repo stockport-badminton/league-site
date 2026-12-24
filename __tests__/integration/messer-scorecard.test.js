@@ -4,13 +4,11 @@ const request = require('supertest');
 jest.mock('../../middleware/secured', () => (req, res, next) => {
   req.user = {
     id: 'auth0|test',
-    displayName: 'Test User',
+    name: 'Test User',
     email: 'ncooper@amplience.com',
-    // Admin messer routes gate on _json role/flag (not email); mirror a superadmin.
-    _json: {
-      'https://my-app.example.com/role': 'superadmin',
-      'https://my-app.example.com/messeradmin': true,
-    },
+    // Admin messer routes gate on role/messerAdmin (not email); mirror a superadmin.
+    role: 'superadmin',
+    messerAdmin: true,
   };
   next();
 });

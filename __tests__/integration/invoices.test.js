@@ -60,22 +60,18 @@ const app = require('../../app');
 
 const SUPERADMIN = {
   id: 'auth0|super',
-  displayName: 'Results Secretary',
+  name: 'Results Secretary',
   email: 'results@example.com',
-  _json: {
-    'https://my-app.example.com/role': 'superadmin',
-    'https://my-app.example.com/club': 'All',
-  },
+  role: 'superadmin',
+  club: null,
 };
 
 const CLUB_ADMIN = {
   id: 'auth0|captain',
-  displayName: 'A Captain',
+  name: 'A Captain',
   email: 'captain@example.com',
-  _json: {
-    'https://my-app.example.com/role': 'captain',
-    'https://my-app.example.com/club': 'Alderley Park',
-  },
+  role: 'captain',
+  club: 'Alderley Park',
 };
 
 beforeEach(() => {

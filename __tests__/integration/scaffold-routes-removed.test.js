@@ -28,8 +28,8 @@ const Club = require('../../models/club');
 const Team = require('../../models/teams');
 const app = require('../../app');
 
-const SUPERADMIN = { id: 'a', displayName: 'Results Secretary', _json: { 'https://my-app.example.com/role': 'superadmin', 'https://my-app.example.com/club': 'All' } };
-const CLUB_ADMIN = { id: 'b', displayName: 'Club Admin', _json: { 'https://my-app.example.com/role': 'admin', 'https://my-app.example.com/club': 'Dome' } };
+const SUPERADMIN = { id: 'a', name: 'Results Secretary', role: 'superadmin', club: null };
+const CLUB_ADMIN = { id: 'b', name: 'Club Admin', role: 'admin', club: 'Dome' };
 
 const STUBS = [
   '/player/5/delete',

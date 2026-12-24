@@ -21,7 +21,7 @@ jest.mock('axios');
 const Fixture = require('../../models/fixture');
 const app = require('../../app');
 
-const userFor = (role, club) => ({ id: 'auth0|t', _json: { 'https://my-app.example.com/role': role, 'https://my-app.example.com/club': club } });
+const userFor = (role, club) => ({ id: 'auth0|t', role: role, club: club });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -40,7 +40,7 @@ it('sends a signed-out visitor to log in, and reads nothing', async () => {
 });
 
 it('shows a superadmin every club, or the one asked for', async () => {
-  mockUser = userFor('superadmin', 'All');
+  mockUser = userFor('superadmin', null);
   expect((await request(app).get('/fixture-players')).status).toBe(200);
   expect(Fixture.getMatchPlayerOrderDetails).toHaveBeenLastCalledWith({});
   await request(app).get('/fixture-players/club-Shell');
@@ -50,8 +50,8 @@ it('shows a superadmin every club, or the one asked for', async () => {
 // The Messer admin checks who has played for which team, for Messer eligibility, across
 // the league (Nov 2026); their account's own club is just where they play.
 it('shows the Messer admin every club, or the one asked for', async () => {
-  mockUser = { id: 'auth0|m', _json: { 'https://my-app.example.com/role': 'admin',
-    'https://my-app.example.com/club': 'Macclesfield', 'https://my-app.example.com/messeradmin': true } };
+  mockUser = { id: 'auth0|m', role: 'admin',
+  club: 'Macclesfield', messerAdmin: true };
   expect((await request(app).get('/fixture-players')).status).toBe(200);
   expect(Fixture.getMatchPlayerOrderDetails).toHaveBeenLastCalledWith({});
   expect((await request(app).get('/fixture-players/club-Featherforce')).status).toBe(200);
@@ -82,7 +82,7 @@ it('refuses another club by URL, and a signed-in user with no club, without read
 // accept six fixed shapes, so club + team and season + club were 404s: 6 in production
 // in the 30 days to 22 Nov 2026.
 describe('filter combinations', () => {
-  beforeEach(() => { mockUser = userFor('superadmin', 'All'); });
+  beforeEach(() => { mockUser = userFor('superadmin', null); });
 
   it.each([
     ['/fixture-players/club-Alderley%20Park/team-Alderley%20Park%20C', { club: 'Alderley Park', team: 'Alderley Park C' }],

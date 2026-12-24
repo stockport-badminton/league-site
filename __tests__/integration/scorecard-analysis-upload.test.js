@@ -19,10 +19,8 @@ jest.mock('../../middleware/secured', () => (req, res, next) => {
   if (!mockLoggedIn) {
     return res.redirect('/login?returnTo=' + encodeURIComponent(req.originalUrl));
   }
-  req.user = { id: 'auth0|captain', _json: {
-    'https://my-app.example.com/role': 'captain',
-    'https://my-app.example.com/club': 'Mellor',
-  } };
+  req.user = { id: 'auth0|captain', role: 'captain',
+  club: 'Mellor' };
   next();
 });
 afterEach(() => { mockLoggedIn = true; });

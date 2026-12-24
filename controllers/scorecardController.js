@@ -773,9 +773,6 @@ exports.fixture_populate_scorecard_errors = async function(req, res, next) {
       // This is the Auth0 login identity, which is deliberately NOT `player.playerEmail`:
       // it is the address they are actually signed in as, so it is known to reach them.
       // The two are different columns for a reason — see CLAUDE.md.
-      // Read through utils/sessionUser: `req.user.email` does not exist. req.user is the
-      // raw passport-auth0 Profile, which carries `emails: [{ value }]` and no `email` —
-      // so the obvious spelling is undefined on every request, silently.
       const submitterEmail = photoUrl ? '' : userEmail(req.user);
       const submitterName = submitterEmail ? userDisplayName(req.user) : '';
 

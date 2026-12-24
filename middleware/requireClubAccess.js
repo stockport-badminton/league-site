@@ -1,23 +1,20 @@
 // Authorization for anything scoped to one club's players.
 //
-// The club claim on req.user is a club *name* for an admin/captain, and the
-// literal string 'All' for a superadmin (see the Auth0Strategy verify callback in
-// app.js). `secured` only proves someone is logged in — it says nothing about
+// req.user.club is a club *name* for an admin/captain and null for a superadmin, who
+// has no one club (utils/sessionUser.js; it was the literal string 'All' until Dec 2026). `secured` only proves someone is logged in — it says nothing about
 // which club's roster they may touch, which is how /player/batch-update ended up
 // lettng any captain rewrite any table. Every roster write goes through here.
 //
 // The same check lived inline in playerController.manage_player_list_clubs_teams
 // and documentsController.assertClubAccess; both now call this.
 
-const CLUB_CLAIM = 'https://my-app.example.com/club';
-const ROLE_CLAIM = 'https://my-app.example.com/role';
-
-function claim(req, name) {
-  return req.user && req.user._json ? req.user._json[name] : undefined;
+function isSuperAdmin(req) {
+  return !!req.user && req.user.role === 'superadmin';
 }
 
-function isSuperAdmin(req) {
-  return claim(req, ROLE_CLAIM) === 'superadmin';
+// The club the viewer acts for, or null (a superadmin, a plain member, nobody signed in).
+function ownClub(req) {
+  return (req.user && req.user.club) || null;
 }
 
 function forbidden(club) {
@@ -35,10 +32,7 @@ function forbidden(club) {
 // endpoint keyed by player or team id).
 function assertClubAccess(req, club) {
   if (isSuperAdmin(req)) return;
-  const userClub = claim(req, CLUB_CLAIM);
-  // 'All' is the superadmin marker, but check it independently of the role claim
-  // so a user with one and not the other still resolves the same way.
-  if (userClub === 'All') return;
+  const userClub = ownClub(req);
   if (!userClub || !club || userClub !== club) throw forbidden(club);
 }
 
@@ -76,5 +70,4 @@ module.exports.requireSuperAdmin = requireSuperAdmin;
 module.exports.assertClubAccess = assertClubAccess;
 module.exports.isSuperAdmin = isSuperAdmin;
 module.exports.mayActForEither = mayActForEither;
-module.exports.CLUB_CLAIM = CLUB_CLAIM;
-module.exports.ROLE_CLAIM = ROLE_CLAIM;
+module.exports.ownClub = ownClub;

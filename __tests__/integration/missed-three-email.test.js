@@ -15,8 +15,8 @@ const Player = require('../../models/players');
 const Club = require('../../models/club');
 const app = require('../../app');
 
-const SUPERADMIN = { id: 'a', displayName: 'Neil Cooper', _json: { 'https://my-app.example.com/role': 'superadmin' } };
-const MEMBER = { id: 'b', displayName: 'A Member', _json: { 'https://my-app.example.com/role': 'captain' } };
+const SUPERADMIN = { id: 'a', name: 'Neil Cooper', role: 'superadmin' };
+const MEMBER = { id: 'b', name: 'A Member', role: 'captain' };
 
 const ROWS = [
   { club: 43, team_name: 'Alderley Park A', next_team_name: 'Alderley Park B', playerID: 1, first_name: 'Olivia', family_name: 'Frankland', gender: 'Female' },

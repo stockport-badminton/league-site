@@ -28,10 +28,8 @@ process.env.NODE_ENV = 'test';
 // Both routes here are `secured` and the real caller was logged in — same shape as
 // __tests__/integration/scorecard-analysis-upload.test.js.
 jest.mock('../../middleware/secured', () => (req, res, next) => {
-  req.user = { id: 'auth0|captain', _json: {
-    'https://my-app.example.com/role': 'captain',
-    'https://my-app.example.com/club': 'Mellor',
-  } };
+  req.user = { id: 'auth0|captain', role: 'captain',
+  club: 'Mellor' };
   next();
 });
 

@@ -28,7 +28,7 @@ const Roster = require('../../models/roster');
 const Club = require('../../models/club');
 const app = require('../../app');
 
-const member = { id: 'auth0|t', _json: { 'https://my-app.example.com/role': 'admin', 'https://my-app.example.com/club': 'Tatton' } };
+const member = { id: 'auth0|t', role: 'admin', club: 'Tatton' };
 const TOKEN = 'a'.repeat(43);
 
 beforeEach(() => {
@@ -41,8 +41,8 @@ beforeEach(() => {
   Roster.getPlayerOwner.mockImplementation(async id => ({ 68: { id: 68, clubName: 'Tatton' }, 419: { id: 419, clubName: 'Mellor' } })[id] || null);
 });
 
-const superadmin = { id: 'auth0|s', _json: { 'https://my-app.example.com/role': 'superadmin', 'https://my-app.example.com/club': 'All' } };
-const noClub = { id: 'auth0|n', _json: {} };
+const superadmin = { id: 'auth0|s', role: 'superadmin', club: null };
+const noClub = { id: 'auth0|n' };
 
 describe('/fixtures/* JSON', () => {
   it('lists the fixtures without who played in them', async () => {
@@ -143,7 +143,7 @@ describe('/playerStats/:id and the stats pages', () => {
   });
 
   it.each(['/player-stats', '/pair-stats'])('narrows %s to the viewer\'s club whatever their role', async path => {
-    mockUser = { id: 'auth0|m', _json: { 'https://my-app.example.com/club': 'Tatton' } }; // no role at all
+    mockUser = { id: 'auth0|m', club: 'Tatton' }; // no role at all
     expect((await request(app).get(path)).status).toBe(200);
     const model = path === '/player-stats' ? Player.newGetPlayerStats : Player.newGetPairStats;
     expect(model).toHaveBeenLastCalledWith(expect.objectContaining({ club: 'Tatton' }));

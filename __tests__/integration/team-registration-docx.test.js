@@ -177,21 +177,17 @@ for (let i = 1; i <= 14; i++) BIG_CLUB.push(player(`Man Number ${i}`, 'Male', i,
 
 const SUPERADMIN = {
   id: 'auth0|super',
-  displayName: 'Results Secretary',
-  _json: {
-    'https://my-app.example.com/role': 'superadmin',
-    'https://my-app.example.com/club': 'All',
-  },
+  name: 'Results Secretary',
+  role: 'superadmin',
+  club: null,
 };
 
 function clubAdmin(club) {
   return {
     id: 'auth0|admin',
-    displayName: 'Club Admin',
-    _json: {
-      'https://my-app.example.com/role': 'admin',
-      'https://my-app.example.com/club': club,
-    },
+    name: 'Club Admin',
+    role: 'admin',
+    club: club,
   };
 }
 

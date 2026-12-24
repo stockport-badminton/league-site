@@ -6,19 +6,18 @@ module.exports = function devMode(req, res, next) {
 
   if (isDevMode) {
     // Inject mock user for dev mode (LOCAL TESTING ONLY)
+    // The shape the login strategy builds (utils/sessionUser.js) for a superadmin who is
+    // also a Messer admin. A superadmin's club is null, as the real one's is.
     req.user = req.user || {
       id: 'dev|local',
-      displayName: 'Dev User',
       email: 'dev@local.test',
-      _json: {
-        'https://my-app.example.com/role': 'superadmin',
-        // Mirrors what the Auth0 strategy in app.js actually sets for a superadmin:
-        // the literal string 'All', not a club name. Without it the mock user was
-        // missing a claim the real one always has, so nav links built from it looked
-        // fine locally and were broken in production (Sentry NODE-S).
-        'https://my-app.example.com/club': 'All',
-        'https://my-app.example.com/messeradmin': true
-      }
+      name: 'Dev User',
+      emailVerified: true,
+      role: 'superadmin',
+      club: null,
+      messerAdmin: true,
+      secretary: false,
+      playerId: null
     };
   }
   next();

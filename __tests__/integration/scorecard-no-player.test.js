@@ -25,10 +25,8 @@ jest.mock('passport', () => {
   actual.session = () => (req, res, next) => {
     req.user = {
       id: 'auth0|boss',
-      _json: {
-        'https://my-app.example.com/role': 'superadmin',
-        'https://my-app.example.com/club': 'All',
-      },
+      role: 'superadmin',
+      club: null,
     };
     req.isAuthenticated = () => true;
     next();

@@ -26,8 +26,7 @@ async function requireClubSecretary(req, res, next) {
       throw err;
     }
     if (isSuperAdmin(req)) return next();
-    const json = (req.user && req.user._json) || {};
-    if (json.email_verified === false) throw forbidden();
+    if (!req.user || req.user.emailVerified === false) throw forbidden();
     const clubs = await ClubOfficers.secretaryClubs(userEmail(req.user));
     const mine = clubs.find(c => c.clubId === clubId);
     if (!mine) throw forbidden();

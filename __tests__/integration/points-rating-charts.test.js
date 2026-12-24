@@ -26,8 +26,8 @@ const Club = require('../../models/club');
 const Team = require('../../models/teams');
 const app = require('../../app');
 
-const SUPERADMIN = { id: 'a', displayName: 'Results Secretary', _json: { 'https://my-app.example.com/role': 'superadmin', 'https://my-app.example.com/club': 'All' } };
-const MEMBER = { id: 'b', displayName: 'A Captain', _json: { 'https://my-app.example.com/role': 'admin', 'https://my-app.example.com/club': 'Dome' } };
+const SUPERADMIN = { id: 'a', name: 'Results Secretary', role: 'superadmin', club: null };
+const MEMBER = { id: 'b', name: 'A Captain', role: 'admin', club: 'Dome' };
 
 const game = (id, date, after) => ({ id, date, teamName: 'Manor B', teamAdjustment: null, partnerName: 'A Partner',
   oppName1: 'Opp One', oppName2: 'Opp Two', score: 21, vsScore: 15, gameType: 'Ladies', beforeVal: after - 8, after, adjustment: 8 });

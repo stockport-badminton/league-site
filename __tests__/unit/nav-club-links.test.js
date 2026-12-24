@@ -1,13 +1,13 @@
-// The Admin dropdown builds three links from the user's club claim. That claim is a
-// club name for an admin, but the literal string 'All' for a superadmin (see the
-// Auth0 strategy in app.js), who has no single club — so building the links
-// unconditionally handed the superadmin /manage-players/club-All and
+// The Admin dropdown builds three links from the user's club: a club name for an admin,
+// null for a superadmin, who has no single club. Until Dec 2026 it was the literal string
+// 'All' for a superadmin, and building the links unconditionally handed them
+// /manage-players/club-All and
 // /forms/{team,club}-registration/All/prefilled, none of which can resolve. The
 // registration pair was Sentry NODE-S, and all four events were the superadmin
 // clicking their own nav.
 //
 // Rendering the partial directly rather than booting the app: this is about what the
-// template emits for a given claim, and it lets the admin case be exercised without
+// template emits for a given user, and it lets the admin case be exercised without
 // a real Auth0 login.
 
 const ejs = require('ejs');
@@ -16,16 +16,12 @@ const path = require('path');
 
 const NAV = path.join(__dirname, '../../views/nav.ejs');
 const { shortlist: adminNavShortlist, GROUPS } = require('../../utils/adminTools');
-const CLUB_CLAIM = 'https://my-app.example.com/club';
-const ROLE_CLAIM = 'https://my-app.example.com/role';
 
 function renderNav(club, role, extra = {}) {
   const user = {
-    _json: {
-      [ROLE_CLAIM]: role,
-      [CLUB_CLAIM]: club,
-      'https://my-app.example.com/messeradmin': !!extra.messeradmin,
-    },
+    role: role,
+    club: club,
+    messerAdmin: !!extra.messeradmin,
   };
   // adminNavShortlist is an app.local in the real app.
   const locals = Object.assign({ user }, extra.locals || {});
@@ -43,13 +39,13 @@ const adminItems = html => {
 // at 23 items the superadmin's newest tools were out of reach on a laptop.
 describe('the superadmin Admin menu', () => {
   it('stays short, and links to the hub for everything else', () => {
-    const html = renderNav('All', 'superadmin');
+    const html = renderNav(null, 'superadmin');
     expect(adminItems(html)).toBeLessThanOrEqual(10);
     expect(html).toContain('href="/admin"');
   });
 
   it('keeps every tool reachable, from the menu or the hub', () => {
-    const html = renderNav('All', 'superadmin');
+    const html = renderNav(null, 'superadmin');
     const onHub = GROUPS.flatMap(g => g.tools.map(t => t.href));
     for (const href of ['/manage-players', '/admin/player-requests', '/admin/registrations', '/admin/clubs', '/admin/audit']) {
       expect(html).toContain('href="' + href + '"');
@@ -63,14 +59,14 @@ describe('the superadmin Admin menu', () => {
   });
 
   it('lists the Messer pages once for a superadmin who is also a messer admin', () => {
-    const html = renderNav('All', 'superadmin', { messeradmin: true });
+    const html = renderNav(null, 'superadmin', { messeradmin: true });
     expect(html.match(/href="\/messer-results"/g)).toHaveLength(1);
   });
 
   it('shows the pending count on Registration Requests, and nothing at zero', () => {
-    expect(renderNav('All', 'superadmin', { locals: { navPendingRequests: 3 } }))
+    expect(renderNav(null, 'superadmin', { locals: { navPendingRequests: 3 } }))
       .toMatch(/Registration Requests <span class="badge text-bg-warning">3<\/span>/);
-    expect(renderNav('All', 'superadmin', { locals: { navPendingRequests: 0 } }))
+    expect(renderNav(null, 'superadmin', { locals: { navPendingRequests: 0 } }))
       .not.toMatch(/Registration Requests <span/);
   });
 
@@ -90,7 +86,7 @@ describe('nav club links', () => {
   });
 
   it('never builds a link from the literal claim "All"', () => {
-    const html = renderNav('All', 'superadmin');
+    const html = renderNav(null, 'superadmin');
     expect(html).not.toContain('club-All');
     expect(html).not.toContain('/All/prefilled');
     expect(html).not.toMatch(/prefilled/);
@@ -98,7 +94,7 @@ describe('nav club links', () => {
 
   it('does not duplicate the blank forms into the Admin dropdown', () => {
     // They are already in Useful Links, which every user sees.
-    const html = renderNav('All', 'superadmin');
+    const html = renderNav(null, 'superadmin');
     expect(html.match(/href="\/forms\/club-registration"/g)).toHaveLength(1);
     // Team registration is the editable Word version now — the PDF routes still
     // answer for old links, but nothing points at them.

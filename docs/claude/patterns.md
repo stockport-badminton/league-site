@@ -201,10 +201,10 @@ same comparison before taking one.
 
 - **Session name**: Must be `__session` (Firebase Cloud Run requirement)
 - **Session store**: PostgreSQL (auto-creates table on startup)
-- **User object** (`req.user`):
-  - `id, displayName, email`
-  - `_json['https://my-app.example.com/role']` — user role (e.g., 'superadmin', 'captain')
-  - `_json['https://my-app.example.com/messeradmin']` — boolean flag for messer admin
+- **User object** (`req.user`): a `SessionUser` (`utils/sessionUser.js`), built at login —
+  `{ id, email, name, emailVerified, role, club, messerAdmin, secretary, playerId }`.
+  `role` is 'superadmin', 'admin' or null; `club` is an admin's club, null for a
+  superadmin. `isSuperAdmin(req)` and `ownClub(req)` are in `middleware/requireClubAccess.js`.
 
 
 ### Route access (REARCH-04)

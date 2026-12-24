@@ -60,12 +60,12 @@ const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
 
 const user = claims => ({
   id: 'auth0|test',
-  displayName: 'Test User',
-  emails: [{ value: 'captain@example.com' }],
-  _json: claims,
+  name: 'Test User',
+  email: 'captain@example.com',
+  ...claims,
 });
-const MESSER_ADMIN = user({ 'https://my-app.example.com/messeradmin': true });
-const MEMBER = user({ 'https://my-app.example.com/role': 'captain' });
+const MESSER_ADMIN = user({ messerAdmin: true });
+const MEMBER = user({ role: 'captain' });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -103,7 +103,7 @@ describe('POST /messer-scorecard-beta saves the photo', () => {
     expect(row['scoresheet-url']).toBeNull();
   });
 
-  // `req.user.email` does not exist (CLAUDE.md gotcha 1a); the login address is in emails[].
+  // The login address (req.user.email), not only what the form says.
   it('records the logged-in submitter, not only what the form says', async () => {
     const row = await submit({ email: '' });
     expect(row.email).toBe('captain@example.com');

@@ -4,10 +4,8 @@ const request = require('supertest');
 jest.mock('../../middleware/secured', () => (req, res, next) => {
   req.user = {
     id: 'auth0|test',
-    _json: {
-      'https://my-app.example.com/role': 'superadmin',
-      'https://my-app.example.com/club': 'All',
-    },
+    role: 'superadmin',
+    club: null,
   };
   next();
 });

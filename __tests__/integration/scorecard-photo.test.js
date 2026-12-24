@@ -17,7 +17,7 @@ jest.mock('../../middleware/secured', () => (req, res, next) => next());
 // either way: a draft WITH a token needs it, whoever is asking.
 const mockSuperAdmin = {
   id: 'auth0|boss',
-  _json: { 'https://my-app.example.com/role': 'superadmin', 'https://my-app.example.com/club': 'All' },
+  role: 'superadmin', club: null,
 };
 let mockCurrentUser = mockSuperAdmin;
 jest.mock('passport', () => {

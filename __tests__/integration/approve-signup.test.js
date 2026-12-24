@@ -36,12 +36,10 @@ const app = require('../../app');
 
 const SUPERADMIN = {
   id: 'auth0|super',
-  displayName: 'Results Secretary',
+  name: 'Results Secretary',
   email: 'results@example.com',
-  _json: {
-    'https://my-app.example.com/role': 'superadmin',
-    'https://my-app.example.com/club': 'All',
-  },
+  role: 'superadmin',
+  club: null,
 };
 
 const NEW_SIGNUP = { email: 'newuser@example.com', name: 'New User' };
@@ -120,10 +118,8 @@ describe('GET /approve-user/:userId', () => {
   it('refuses a non-superadmin', async () => {
     mockCurrentUser = {
       id: 'auth0|admin',
-      _json: {
-        'https://my-app.example.com/role': 'admin',
-        'https://my-app.example.com/club': 'Shell',
-      },
+      role: 'admin',
+      club: 'Shell',
     };
 
     const res = await request(app).get('/approve-user/auth0%7Cabc123');

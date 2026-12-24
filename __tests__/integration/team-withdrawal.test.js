@@ -45,18 +45,14 @@ const app = require('../../app');
 
 const SUPERADMIN = {
   id: 'auth0|test',
-  _json: {
-    'https://my-app.example.com/role': 'superadmin',
-    'https://my-app.example.com/club': 'All',
-  },
+  role: 'superadmin',
+  club: null,
 };
 
 const CLUB_CAPTAIN = {
   id: 'auth0|captain',
-  _json: {
-    'https://my-app.example.com/role': 'captain',
-    'https://my-app.example.com/club': 'Parrswood',
-  },
+  role: 'captain',
+  club: 'Parrswood',
 };
 
 const IMPACT = {
@@ -288,7 +284,7 @@ describe('authorization — withdrawal is superadmin only', () => {
   });
 
   it('403s a logged-in user with no role claim at all', async () => {
-    mockUser = { id: 'auth0|nobody', _json: {} };
+    mockUser = { id: 'auth0|nobody' };
     const res = await request(app).post('/admin/teams/61/withdraw').type('form')
       .send({ confirm: 'yes' });
     expect(res.status).toBe(403);

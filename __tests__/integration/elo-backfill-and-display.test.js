@@ -81,7 +81,7 @@ describe('eloBackfillAll re-reads every player\'s division rank each season', ()
     Player.updateBulk.mockResolvedValue();
 
     const out = [];
-    const req = { user: { _json: { 'https://my-app.example.com/role': 'superadmin' } }, query: {} };
+    const req = { user: { role: 'superadmin' }, query: {} };
     const res = { setHeader() {}, write: s => out.push(s), end() {}, status() { return this; }, send() {} };
     // Neither test season may be treated as "current" (that branch passes undefined).
     expect(SEASONS.map(s => s.name)).not.toContain(seasonModel.current());
@@ -109,7 +109,7 @@ describe('eloBackfillAll re-reads every player\'s division rank each season', ()
 
 describe('GET /playerStats/:id/:fullName', () => {
   beforeEach(() => {
-    mockUser = { id: 't', _json: { 'https://my-app.example.com/role': 'superadmin', 'https://my-app.example.com/club': 'All' } };
+    mockUser = { id: 't', role: 'superadmin', club: null };
     require('../../models/teamStrength').playerWeeks.mockResolvedValue([]);
   });
   afterEach(() => { mockUser = null; });

@@ -28,8 +28,8 @@ const ExternalGame = require('../../models/externalGame');
 const externalLeagues = require('../../utils/externalLeagues');
 const app = require('../../app');
 
-const SUPERADMIN = { id: 'a', displayName: 'Results Secretary', _json: { 'https://my-app.example.com/role': 'superadmin', 'https://my-app.example.com/club': 'All' } };
-const CLUB_ADMIN = { id: 'b', displayName: 'Club Admin', _json: { 'https://my-app.example.com/role': 'admin', 'https://my-app.example.com/club': 'Dome' } };
+const SUPERADMIN = { id: 'a', name: 'Results Secretary', role: 'superadmin', club: null };
+const CLUB_ADMIN = { id: 'b', name: 'Club Admin', role: 'admin', club: 'Dome' };
 
 // A two-team division: Strong A's three men and three ladies beat Weak B's most games.
 const SEASON = require('../../models/season').current();

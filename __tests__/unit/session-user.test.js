@@ -1,137 +1,190 @@
-// `req.user.email` does not exist, and reading it fails silently.
+// req.user is our own SessionUser (utils/sessionUser.js), built at login — REARCH-09 A,
+// 24 Dec 2026.
 //
-// req.user is the raw passport-auth0 `Profile`, cached whole in the session by
-// `passport.serializeUser` in app.js. That object carries `displayName`, `id`, `name`,
-// `emails: [{ value }]` and `_json` — and no `email`. The login strategy itself reads
-// `profile.emails[0].value`, so the shape was never in doubt; the spelling just looked
-// obvious enough that three call sites used it.
-//
-// It fails in the worst available way. `undefined` is falsy, so every one of those sites
-// had a `||` fallback or an `if` beside it and quietly took the other branch:
-//
-//   - `rosterController` put the requester in a transfer email's `replyTo` so the club
-//     could reply to whoever asked. It has always sent the league address alone.
-//   - `spamAdminController` recorded who added a blocklist entry. Every row says 'admin'.
-//   - `registrationController` survived only because `displayName` is checked first.
-//
-// Found 17 Sep 2026 while adding the submitter's address to the draft-received email,
-// where the new code had been written with the same spelling and would have shipped doing
-// nothing at all.
+// Before that it was the raw passport-auth0 `Profile`, with our roles written into Auth0's
+// claim namespace (`_json['https://my-app.example.com/role']`) and read back by that key in
+// nineteen places. A `Profile` has no `email`, so `req.user.email` was undefined on every
+// request and two features silently never worked (gotcha 1a, found 17 Sep 2026). These
+// tests pin the new shape against the real dependency, the upgrade of sessions stored in
+// the old shape, and a guard against the old reads coming back.
 
 process.env.NODE_ENV = 'test';
 
 const fs = require('fs');
 const path = require('path');
-const { userEmail, userDisplayName, userLabel } = require('../../utils/sessionUser');
+const { fromLogin, upgrade, userEmail, userDisplayName, userLabel, isMesserAdmin } = require('../../utils/sessionUser');
 
-describe('the premise, against the real dependency', () => {
-  // Built with passport-auth0's own Profile constructor rather than a hand-written
-  // object. A test that asserts against my description of the shape proves only that I
-  // described it consistently; this one breaks if the dependency ever grows an `email`.
-  const Profile = require('passport-auth0/lib/Profile');
-  const AUTH0_USERINFO = {
-    sub: 'auth0|abc123',
-    name: 'Jane Captain',
-    email: 'jane.captain@example.com',
-    email_verified: true,
-  };
-  const profile = new Profile(AUTH0_USERINFO, JSON.stringify(AUTH0_USERINFO));
+// Built with passport-auth0's own constructor, not a hand-written object: a test against my
+// description of the shape proves only that I described it consistently.
+const Profile = require('passport-auth0/lib/Profile');
+function profileOf(info) { return new Profile(info, JSON.stringify(info)); }
+const JANE = { sub: 'auth0|abc123', name: 'Jane Captain', email: 'jane.captain@example.com', email_verified: true };
 
-  it('has no `email` property — the whole reason this helper exists', () => {
-    expect(profile.email).toBeUndefined();
+describe('fromLogin, against the real Profile', () => {
+  it('the Profile itself still has no `email` — the reason for our own shape', () => {
+    expect(profileOf(JANE).email).toBeUndefined();
   });
 
-  it('carries the address as `emails[0].value`, which is what the helper reads', () => {
-    expect(profile.emails[0].value).toBe('jane.captain@example.com');
-    expect(userEmail(profile)).toBe('jane.captain@example.com');
-  });
-
-  it('gives the display name and a combined label', () => {
-    expect(userDisplayName(profile)).toBe('Jane Captain');
-    expect(userLabel(profile)).toBe('Jane Captain (jane.captain@example.com)');
-  });
-});
-
-describe('userEmail', () => {
-  it('falls back to the raw Auth0 claims', () => {
-    expect(userEmail({ _json: { email: 'bob@example.com' } })).toBe('bob@example.com');
-  });
-
-  it('prefers `emails`, which is what the login strategy authenticates on', () => {
-    expect(userEmail({ emails: [{ value: 'a@x.com' }], _json: { email: 'b@x.com' } })).toBe('a@x.com');
-  });
-
-  // Never undefined: callers put this straight into a mail header or a template, and
-  // `undefined` there is how this bug looked in the first place.
-  it.each([undefined, null, {}, { emails: [] }, { emails: [{}] }, { _json: {} }])(
-    'returns a string, never undefined: %p', user => {
-      expect(userEmail(user)).toBe('');
+  it('builds a club admin', () => {
+    const user = fromLogin(profileOf(JANE), {
+      authRow: { id: 42, role: 'admin', messerAdmin: 0, clubName: 'Tatton' }, secretary: true,
     });
+    expect(user).toEqual({
+      id: 'auth0|abc123', email: 'jane.captain@example.com', name: 'Jane Captain', emailVerified: true,
+      role: 'admin', club: 'Tatton', messerAdmin: false, secretary: true, playerId: 42,
+    });
+  });
 
-  it('trims', () => {
-    expect(userEmail({ emails: [{ value: '  a@x.com ' }] })).toBe('a@x.com');
+  // A superadmin has no one club. It used to be the string 'All', which built
+  // /manage-players/club-All links (Sentry NODE-S).
+  it('gives a superadmin no club', () => {
+    const user = fromLogin(profileOf(JANE), { authRow: { id: 1, role: 'superadmin', messerAdmin: 1, clubName: 'Dome' } });
+    expect(user.role).toBe('superadmin');
+    expect(user.club).toBeNull();
+    expect(user.messerAdmin).toBe(true);
+  });
+
+  // A club is what assertClubAccess grants on, so only the admin role carries one —
+  // as the old claim did. A messer admin with no role is not thereby a club admin.
+  it('gives a member, or a messer admin with no role, no club and no role', () => {
+    const messer = fromLogin(profileOf(JANE), { authRow: { id: 7, role: null, messerAdmin: 1, clubName: 'Dome' } });
+    expect(messer).toMatchObject({ role: null, club: null, messerAdmin: true, playerId: 7 });
+    const nobody = fromLogin(profileOf(JANE), { authRow: null });
+    expect(nobody).toMatchObject({ role: null, club: null, messerAdmin: false, secretary: false, playerId: null });
+  });
+
+  it('ignores a role it does not know', () => {
+    expect(fromLogin(profileOf(JANE), { authRow: { role: 'captain', clubName: 'Dome' } }).role).toBeNull();
+  });
+
+  it('records an unverified address', () => {
+    expect(fromLogin(profileOf({ ...JANE, email_verified: false }), {}).emailVerified).toBe(false);
+  });
+
+  it('is plain data, so the session store can keep it', () => {
+    const user = fromLogin(profileOf(JANE), { authRow: { role: 'admin', clubName: 'Tatton' } });
+    expect(JSON.parse(JSON.stringify(user))).toEqual(user);
   });
 });
 
-describe('userLabel', () => {
-  it('is the address alone when there is no name', () => {
-    expect(userLabel({ emails: [{ value: 'a@x.com' }] })).toBe('a@x.com');
-  });
-
-  it('is the name alone when there is no address', () => {
-    expect(userLabel({ displayName: 'Jane' })).toBe('Jane');
-  });
-
-  it('is empty for nobody', () => {
-    expect(userLabel(undefined)).toBe('');
-  });
-});
-
-// The guard. Same shape as the other static-analysis guards in this directory, and the
-// same lesson as __tests__/unit/mail-sends-use-mailer.test.js: count CODE, not mentions —
-// several files discuss `req.user.email` in a comment explaining why not to use it.
-describe('no source file reads .user.email directly', () => {
-  const ROOTS = ['controllers', 'models', 'utils', 'routes', 'middleware'];
-
-  function stripCommentsAndStrings(src) {
-    return src
-      .replace(/\/\*[\s\S]*?\*\//g, ' ')       // block comments
-      .replace(/(^|[^:])\/\/[^\n]*/g, '$1 ')   // line comments, sparing "http://"
-      .replace(/'(?:[^'\\\n]|\\.)*'/g, "''")   // single-quoted strings
-      .replace(/"(?:[^"\\\n]|\\.)*"/g, '""')   // double-quoted
-      .replace(/`(?:[^`\\]|\\.)*`/g, '``');    // template literals
+// Sessions stored before the deploy hold the enriched Profile. They last ~24h; remove the
+// old-shape branch of upgrade(), and these tests, after 1 Jan 2027.
+describe('upgrade, for sessions stored in the old shape', () => {
+  const C = 'https://my-app.example.com/';
+  function oldShape(claims, info = JANE) {
+    const profile = JSON.parse(JSON.stringify(profileOf(info)));   // as the store returns it
+    Object.assign(profile._json, claims);
+    return profile;
   }
 
-  // The stripper is the part that can rot without anyone noticing: a desynchronised
-  // scanner under-reports, so it fails in the direction that looks fine.
+  it('upgrades a club admin', () => {
+    expect(upgrade(oldShape({ [C + 'role']: 'admin', [C + 'club']: 'Tatton', [C + 'messeradmin']: false, [C + 'secretary']: true })))
+      .toEqual({
+        id: 'auth0|abc123', email: 'jane.captain@example.com', name: 'Jane Captain', emailVerified: true,
+        role: 'admin', club: 'Tatton', messerAdmin: false, secretary: true, playerId: null,
+      });
+  });
+
+  it("turns a superadmin's 'All' into no club", () => {
+    expect(upgrade(oldShape({ [C + 'role']: 'superadmin', [C + 'club']: 'All', [C + 'messeradmin']: true })))
+      .toMatchObject({ role: 'superadmin', club: null, messerAdmin: true });
+  });
+
+  it('upgrades a member with no claims at all', () => {
+    expect(upgrade(oldShape({}))).toMatchObject({ role: null, club: null, messerAdmin: false, secretary: false });
+  });
+
+  it('carries an unverified address across', () => {
+    expect(upgrade(oldShape({}, { ...JANE, email_verified: false })).emailVerified).toBe(false);
+  });
+
+  it('leaves a new-shaped session alone', () => {
+    const user = fromLogin(profileOf(JANE), { authRow: { role: 'admin', clubName: 'Tatton' } });
+    expect(upgrade(user)).toBe(user);
+  });
+
+  it('gives nothing for nothing', () => {
+    expect(upgrade(undefined)).toBeNull();
+    expect(upgrade(null)).toBeNull();
+  });
+});
+
+describe('the readers', () => {
+  // Never undefined: callers put these straight into a mail header or a template.
+  it.each([undefined, null, {}])('return strings, never undefined: %p', user => {
+    expect(userEmail(user)).toBe('');
+    expect(userDisplayName(user)).toBe('');
+    expect(userLabel(user)).toBe('');
+  });
+
+  it('trim, and combine name and address', () => {
+    expect(userEmail({ email: '  a@x.com ' })).toBe('a@x.com');
+    expect(userLabel({ email: 'a@x.com', name: 'Jane' })).toBe('Jane (a@x.com)');
+    expect(userLabel({ email: 'a@x.com' })).toBe('a@x.com');
+    expect(userLabel({ name: 'Jane' })).toBe('Jane');
+  });
+
+  it('isMesserAdmin: a superadmin, or the flag', () => {
+    expect(isMesserAdmin({ role: 'superadmin', messerAdmin: false })).toBe(true);
+    expect(isMesserAdmin({ role: 'admin', messerAdmin: true })).toBe(true);
+    expect(isMesserAdmin({ role: 'admin', messerAdmin: false })).toBe(false);
+    expect(isMesserAdmin(undefined)).toBe(false);
+  });
+});
+
+// The guard. Same lesson as __tests__/unit/mail-sends-use-mailer.test.js: count CODE, not
+// mentions — comments explain the old shape.
+describe('no app code reads the old Profile shape', () => {
+  const ROOT = path.join(__dirname, '..', '..');
+  const JS_ROOTS = ['controllers', 'models', 'utils', 'routes', 'middleware'];
+  // The builder is the one place that reads the Profile (app.js hands it over as
+  // `profile`, which the patterns below do not match).
+  const ALLOWED = new Set(['utils/sessionUser.js']);
+
+  function stripComments(src) {
+    return src
+      .replace(/\/\*[\s\S]*?\*\//g, ' ')
+      .replace(/(^|[^:])\/\/[^\n]*/g, '$1 ')
+      .replace(/<%#[\s\S]*?%>/g, ' ');
+  }
+
   it('self-test: the stripper removes comments but keeps code', () => {
     const sample = [
-      '// a comment about req.user.email',
-      '/* a block about req.user.email */',
-      "const s = 'req.user.email in a string';",
-      'const real = req.user.email;',
+      "// req.user._json['https://my-app.example.com/role']",
+      '/* user._json */',
+      '<%# user._json %>',
+      "const real = req.user._json['https://my-app.example.com/role'];",
     ].join('\n');
-    const stripped = stripCommentsAndStrings(sample);
-    expect((stripped.match(/\.user\.email\b/g) || []).length).toBe(1);
+    const stripped = stripComments(sample);
+    expect((stripped.match(/my-app\.example\.com/g) || []).length).toBe(1);
+    expect((stripped.match(/user\s*(\.|\[['"])_json/g) || []).length).toBe(1);
   });
 
-  const files = [];
-  for (const root of ROOTS) {
-    const dir = path.join(__dirname, '..', '..', root);
-    if (!fs.existsSync(dir)) continue;
-    for (const name of fs.readdirSync(dir)) {
-      if (name.endsWith('.js')) files.push(path.join(dir, name));
+  const files = [path.join(ROOT, 'app.js')];
+  function walk(dir, ext) {
+    if (!fs.existsSync(dir)) return;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full, ext);
+      else if (entry.name.endsWith(ext)) files.push(full);
     }
   }
+  for (const root of JS_ROOTS) walk(path.join(ROOT, root), '.js');
+  walk(path.join(ROOT, 'views'), '.ejs');
 
   it('found files to scan', () => {
-    expect(files.length).toBeGreaterThan(20);
+    expect(files.length).toBeGreaterThan(100);
   });
 
-  it.each(files.map(f => [path.relative(path.join(__dirname, '..', '..'), f), f]))(
+  it.each(files.map(f => [path.relative(ROOT, f), f]).filter(([rel]) => !ALLOWED.has(rel)))(
     '%s', (rel, full) => {
-      const code = stripCommentsAndStrings(fs.readFileSync(full, 'utf8'));
-      const hits = code.match(/\.user\.email\b/g) || [];
-      expect(hits).toEqual([]);   // use utils/sessionUser's userEmail(req.user) instead
+      const code = stripComments(fs.readFileSync(full, 'utf8'));
+      // Read req.user.role / .club / .messerAdmin / .secretary / .email / .name instead.
+      expect(code.match(/my-app\.example\.com/g) || []).toEqual([]);
+      // In JS only `req.user` / `locals.user`: the login cull calls Auth0 accounts `user`,
+      // and those do have `user_id`. A view's `user` is always the session user.
+      const owner = full.endsWith('.ejs') ? '\\buser' : '\\.user';
+      const old = new RegExp(owner + '\\s*(\\.|\\[[\'"])(_json|emails|displayName|nickname|user_id)\\b', 'g');
+      expect(code.match(old) || []).toEqual([]);
     });
 });
