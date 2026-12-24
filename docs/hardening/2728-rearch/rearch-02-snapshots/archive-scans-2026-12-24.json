@@ -1,0 +1,547 @@
+{
+ "taken": "2026-12-24T13:26Z",
+ "stats_since": "2026-05-07T18:19Z (pg_stat_database.stats_reset; postmaster up since 2026-05-16)",
+ "query": "SELECT relname, seq_scan, last_seq_scan, idx_scan, n_tup_ins, n_tup_upd, n_tup_del, n_live_tup FROM pg_stat_user_tables WHERE schemaname='public' AND relname ~ '^(team|club|division|player|venue|messer\\w*)[0-9]{8}$'",
+ "tables": [
+  {
+   "relname": "club20122013",
+   "seq_scan": "952",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "736",
+   "n_tup_ins": "25",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "25"
+  },
+  {
+   "relname": "club20132014",
+   "seq_scan": "984",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "13",
+   "n_tup_ins": "25",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "25"
+  },
+  {
+   "relname": "club20142015",
+   "seq_scan": "984",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "10",
+   "n_tup_ins": "25",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "25"
+  },
+  {
+   "relname": "club20152016",
+   "seq_scan": "5308",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "3",
+   "n_tup_ins": "25",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "25"
+  },
+  {
+   "relname": "club20162017",
+   "seq_scan": "4829",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "78",
+   "n_tup_ins": "24",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "24"
+  },
+  {
+   "relname": "club20172018",
+   "seq_scan": "4948",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "6",
+   "n_tup_ins": "23",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "23"
+  },
+  {
+   "relname": "club20182019",
+   "seq_scan": "5088",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "21106",
+   "n_tup_ins": "23",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "23"
+  },
+  {
+   "relname": "club20192020",
+   "seq_scan": "4904",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "3362",
+   "n_tup_ins": "23",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "23"
+  },
+  {
+   "relname": "club20212022",
+   "seq_scan": "5035",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "3533",
+   "n_tup_ins": "20",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "20"
+  },
+  {
+   "relname": "club20222023",
+   "seq_scan": "5570",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "3508",
+   "n_tup_ins": "19",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "19"
+  },
+  {
+   "relname": "club20232024",
+   "seq_scan": "2952",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "754477",
+   "n_tup_ins": "18",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "18"
+  },
+  {
+   "relname": "club20242025",
+   "seq_scan": "3044",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "778689",
+   "n_tup_ins": "18",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "18"
+  },
+  {
+   "relname": "club20252026",
+   "seq_scan": "8448",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": null,
+   "n_tup_ins": "19",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "19"
+  },
+  {
+   "relname": "division20122013",
+   "seq_scan": "239",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "43484",
+   "n_tup_ins": "5",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "5"
+  },
+  {
+   "relname": "division20132014",
+   "seq_scan": "223",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "41913",
+   "n_tup_ins": "5",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "5"
+  },
+  {
+   "relname": "division20142015",
+   "seq_scan": "248",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "43565",
+   "n_tup_ins": "5",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "5"
+  },
+  {
+   "relname": "division20152016",
+   "seq_scan": "591",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "32892",
+   "n_tup_ins": "5",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "5"
+  },
+  {
+   "relname": "division20162017",
+   "seq_scan": "573",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "36650",
+   "n_tup_ins": "5",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "5"
+  },
+  {
+   "relname": "division20172018",
+   "seq_scan": "567",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "37228",
+   "n_tup_ins": "5",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "5"
+  },
+  {
+   "relname": "division20182019",
+   "seq_scan": "622",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "49980",
+   "n_tup_ins": "5",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "5"
+  },
+  {
+   "relname": "division20192020",
+   "seq_scan": "619",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "36056",
+   "n_tup_ins": "5",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "5"
+  },
+  {
+   "relname": "division20212022",
+   "seq_scan": "618",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "37998",
+   "n_tup_ins": "4",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "4"
+  },
+  {
+   "relname": "division20222023",
+   "seq_scan": "676",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "60653",
+   "n_tup_ins": "4",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "4"
+  },
+  {
+   "relname": "division20232024",
+   "seq_scan": "761",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "47550",
+   "n_tup_ins": "4",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "4"
+  },
+  {
+   "relname": "division20242025",
+   "seq_scan": "791",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "56351",
+   "n_tup_ins": "4",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "4"
+  },
+  {
+   "relname": "division20252026",
+   "seq_scan": "2361",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": null,
+   "n_tup_ins": "4",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "4"
+  },
+  {
+   "relname": "messer20232024",
+   "seq_scan": "15",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "17",
+   "n_tup_ins": "32",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "32"
+  },
+  {
+   "relname": "messer20242025",
+   "seq_scan": "15",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "17",
+   "n_tup_ins": "32",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "32"
+  },
+  {
+   "relname": "messer20252026",
+   "seq_scan": "28",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": null,
+   "n_tup_ins": "33",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "33"
+  },
+  {
+   "relname": "player20182019",
+   "seq_scan": "1863",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "95884",
+   "n_tup_ins": "751",
+   "n_tup_upd": "2",
+   "n_tup_del": "6",
+   "n_live_tup": "749"
+  },
+  {
+   "relname": "player20192020",
+   "seq_scan": "1884",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "71270",
+   "n_tup_ins": "878",
+   "n_tup_upd": "11",
+   "n_tup_del": "13",
+   "n_live_tup": "874"
+  },
+  {
+   "relname": "player20212022",
+   "seq_scan": "1880",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "118342",
+   "n_tup_ins": "1002",
+   "n_tup_upd": "122",
+   "n_tup_del": "17",
+   "n_live_tup": "997"
+  },
+  {
+   "relname": "player20222023",
+   "seq_scan": "1899",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "78723",
+   "n_tup_ins": "845",
+   "n_tup_upd": "145",
+   "n_tup_del": "21",
+   "n_live_tup": "839"
+  },
+  {
+   "relname": "player20232024",
+   "seq_scan": "1883",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "118128",
+   "n_tup_ins": "941",
+   "n_tup_upd": "167",
+   "n_tup_del": "17",
+   "n_live_tup": "936"
+  },
+  {
+   "relname": "player20242025",
+   "seq_scan": "1912",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "173900",
+   "n_tup_ins": "1024",
+   "n_tup_upd": "211",
+   "n_tup_del": "20",
+   "n_live_tup": "1018"
+  },
+  {
+   "relname": "player20252026",
+   "seq_scan": "5067",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": null,
+   "n_tup_ins": "1104",
+   "n_tup_upd": "234",
+   "n_tup_del": "36",
+   "n_live_tup": "1094"
+  },
+  {
+   "relname": "team20122013",
+   "seq_scan": "2549",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "136060",
+   "n_tup_ins": "48",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "48"
+  },
+  {
+   "relname": "team20132014",
+   "seq_scan": "2546",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "143757",
+   "n_tup_ins": "50",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "50"
+  },
+  {
+   "relname": "team20142015",
+   "seq_scan": "2573",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "146357",
+   "n_tup_ins": "47",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "47"
+  },
+  {
+   "relname": "team20152016",
+   "seq_scan": "5228",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "237587",
+   "n_tup_ins": "47",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "47"
+  },
+  {
+   "relname": "team20162017",
+   "seq_scan": "5014",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "239304",
+   "n_tup_ins": "49",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "49"
+  },
+  {
+   "relname": "team20172018",
+   "seq_scan": "5040",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "228903",
+   "n_tup_ins": "47",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "47"
+  },
+  {
+   "relname": "team20182019",
+   "seq_scan": "5321",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "296946",
+   "n_tup_ins": "46",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "46"
+  },
+  {
+   "relname": "team20192020",
+   "seq_scan": "5057",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "266902",
+   "n_tup_ins": "47",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "47"
+  },
+  {
+   "relname": "team20212022",
+   "seq_scan": "5154",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "235683",
+   "n_tup_ins": "40",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "40"
+  },
+  {
+   "relname": "team20222023",
+   "seq_scan": "5510",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "233991",
+   "n_tup_ins": "38",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "38"
+  },
+  {
+   "relname": "team20232024",
+   "seq_scan": "5502",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "888184",
+   "n_tup_ins": "35",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "35"
+  },
+  {
+   "relname": "team20242025",
+   "seq_scan": "5614",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "961258",
+   "n_tup_ins": "37",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "37"
+  },
+  {
+   "relname": "team20252026",
+   "seq_scan": "13284",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": null,
+   "n_tup_ins": "34",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "34"
+  },
+  {
+   "relname": "venue20212022",
+   "seq_scan": "21",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "0",
+   "n_tup_ins": "24",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "24"
+  },
+  {
+   "relname": "venue20222023",
+   "seq_scan": "19",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "1",
+   "n_tup_ins": "25",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "25"
+  },
+  {
+   "relname": "venue20232024",
+   "seq_scan": "18",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "1",
+   "n_tup_ins": "26",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "26"
+  },
+  {
+   "relname": "venue20242025",
+   "seq_scan": "21",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": "1",
+   "n_tup_ins": "27",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "27"
+  },
+  {
+   "relname": "venue20252026",
+   "seq_scan": "22",
+   "last_seq_scan": "2026-12-21T15:24:49.870Z",
+   "idx_scan": null,
+   "n_tup_ins": "29",
+   "n_tup_upd": "0",
+   "n_tup_del": "0",
+   "n_live_tup": "29"
+  }
+ ]
+}

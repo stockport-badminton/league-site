@@ -391,6 +391,16 @@ identical" is not the test. Instead:
    the load order is changed, so either keep the archives locally until the seed is
    regenerated from history, or have the backfill step drop them. Decide when you get
    there.
+   **Baseline for "nothing has read them", 24 Dec 2026:**
+   `rearch-02-snapshots/archive-scans-2026-12-24.json` (`pg_stat_user_tables` for all 54
+   archives, with the query to retake it; stats run from 7 May 2026). Every table's
+   `last_seq_scan` is the same instant, 21 Dec 2026 15:24:49 UTC: one transaction that read
+   all 54 at once, which no code path in the app does. The only thing in the repository
+   that reads exactly these 54 is `tools/season-history-backfill.js`. So that was most
+   likely one of our own runs (21 Dec was the player_season name fix), not the site. No
+   other read since step 4 went live on 28 Oct. To decide step 8, retake the query and
+   check that the only reads are ones we can name. Stats reset on a restart or a Supabase
+   upgrade (`pg_stat_database.stats_reset`), so retake it every few months, not only in 2028.
 
 ## Window
 
@@ -413,6 +423,9 @@ off-season and not before Sep 2028 by the one-season rule.
   script, with none unclassified, and `/fixture-players/20242025` shows the 60 fixtures it
   drops today.~~ Closed with names live; the 60 fixtures show since HARD-48.
 - `clone_season` dropped, or its grants to `PUBLIC`/`anon`/`authenticated` revoked.
+  **Done 24 Dec 2026:** revoked in production by `scripts/revoke-clone-season.js`
+  (gitignored; see docs/claude/database.md). `postgres` and `service_role` keep EXECUTE, so
+  step 7 can still run it by hand. Drop it after the 2027 rollover.
 - `--check all` the same before and after.
 - Cost: none. The same rows in fewer tables; views cost nothing.
 

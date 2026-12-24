@@ -32,6 +32,12 @@ would break local database setup for everyone in order to tidy one hosted projec
 That is the general rule: a migration describes the schema the application needs, not the
 configuration of the machine it happens to run on.
 
+- **`public.clone_season` is not executable by `PUBLIC`, `anon` or `authenticated`**
+  (24 Dec 2026, `scripts/revoke-clone-season.js --prod`, dry by default). It was inert
+  anyway: the Data API is off, and it runs with the caller's rights, which cannot create
+  tables in `public`. `postgres` keeps EXECUTE for the comparison copy at the 2027
+  rollover (REARCH-02 step 7); drop the function after that.
+
 ### The RLS on this database is inert, and the reason is not the obvious one
 
 Every public table has RLS enabled and exactly one policy:
