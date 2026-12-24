@@ -83,7 +83,10 @@ const log = pino({
     level: label => ({ severity: SEVERITY[label] || 'DEFAULT' }),
   },
   serializers: { err: serializeErr },
-  mixin: () => requestContext.getStore() || {},
+  // A copy: pino merges the line's own fields into what mixin returns, so handing it the
+  // stored context made one line's fields (an `err`, a fixtureId) stick to every later
+  // line of the request (__tests__/unit/log.test.js).
+  mixin: () => ({ ...requestContext.getStore() }),
   hooks: {
     logMethod(args, method, levelNumber) {
       const label = this.levels.labels[levelNumber];
