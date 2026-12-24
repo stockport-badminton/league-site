@@ -1,7 +1,7 @@
 /**
  * Shuttle price scraper — feather shuttlecocks from:
  *   - Central Sports (Shopify JSON API)
- *   - Direct Badminton (HTML + cheerio)
+ *   - Direct Badminton (HTML, parsed with htmlparser2)
  *
  * Usage:  node utils/shuttle-scraper.js
  * Export: scrapeAll() → writes static/generated/shuttle-prices.json and returns the data
@@ -10,7 +10,14 @@
 const path = require('path');
 const log = require('./log');
 const fs = require('fs').promises;
-const cheerio = require('cheerio');
+// htmlparser2 and domutils, not cheerio: this needs links, a heading, table cells and an
+// image, none of which wants CSS selectors, and cheerio 1.2 (latest, Dec 2026) still pins
+// parse5 7 and domutils 3, which carry denial-of-service advisories with no fix on that line.
+const { parseDocument } = require('htmlparser2');
+const { findAll, findOne, getAttributeValue, textContent } = require('domutils');
+
+// Every element under `nodes` (document order) whose tag is one of `names`.
+const byTag = (nodes, ...names) => findAll(el => names.includes(el.name), nodes);
 
 const OUTPUT_PATH = path.join(__dirname, '../static/generated/shuttle-prices.json');
 
@@ -129,15 +136,7 @@ async function getDBProductUrls() {
     try {
       const resp = await fetch(`${DB_BASE}/feather-shuttlecocks/${brand}`);
       if (!resp.ok) continue;
-      const html = await resp.text();
-      const $ = cheerio.load(html);
-      $('a[href]').each((_, el) => {
-        const href = $(el).attr('href');
-        if (href && PRODUCT_URL_RE.test(href) &&
-            !href.includes('string') && !href.includes('reel')) {
-          seen.add(href);
-        }
-      });
+      for (const href of productLinks(await resp.text())) seen.add(href);
       await sleep(300);
     } catch (e) {
       log.error(`  DB brand page failed (${brand}): ${e.message}`);
@@ -156,10 +155,26 @@ async function scrapeDBProduct(urlPath) {
   }
   if (!resp.ok) return null;
 
-  const html = await resp.text();
-  const $ = cheerio.load(html);
+  return parseDBProduct(await resp.text(), urlPath);
+}
 
-  const name = $('h1').first().text().trim();
+// The parsing, apart from the fetching, so it can be tested against saved pages.
+
+// Product links on a Direct Badminton brand page, in page order, duplicates included.
+function productLinks(html) {
+  return byTag(parseDocument(html).children, 'a')
+    .map(el => getAttributeValue(el, 'href'))
+    .filter(href => href && PRODUCT_URL_RE.test(href) &&
+      !href.includes('string') && !href.includes('reel'));
+}
+
+// A Direct Badminton product page, or null when it is not a feather shuttle with a price table.
+function parseDBProduct(html, urlPath) {
+  const doc = parseDocument(html).children;
+  const url = DB_BASE + urlPath;
+
+  const h1 = findOne(el => el.name === 'h1', doc);
+  const name = h1 ? textContent(h1).trim() : '';
   if (!name) return null;
 
   // Skip non-shuttlecock products based on the product name
@@ -176,24 +191,18 @@ async function scrapeDBProduct(urlPath) {
   // DB uses all-<td> rows; header row has "Quantity" and "Price" in cells[0] and cells[2].
   // Data rows: cells[0]=quantity range, cells[1]=empty spacer, cells[2]=price.
   const tiers = [];
-  $('table').each((_, table) => {
-    let isQtyTable = false;
-    let headerRowIndex = -1;
-
-    $(table).find('tr').each((ri, row) => {
-      if (isQtyTable) return;
-      const texts = $(row).find('td,th').map((_, c) => $(c).text().trim().toLowerCase()).get();
-      if (texts.some(t => t.includes('quantity') || t === 'qty') && texts.some(t => t.includes('price'))) {
-        isQtyTable = true;
-        headerRowIndex = ri;
-      }
+  for (const table of byTag(doc, 'table')) {
+    const rows = byTag(table.children, 'tr');
+    const cellTexts = row => byTag(row.children, 'td', 'th').map(c => textContent(c).trim());
+    const headerRowIndex = rows.findIndex(row => {
+      const texts = cellTexts(row).map(t => t.toLowerCase());
+      return texts.some(t => t.includes('quantity') || t === 'qty') && texts.some(t => t.includes('price'));
     });
+    if (headerRowIndex === -1) continue;
 
-    if (!isQtyTable) return;
-
-    $(table).find('tr').each((ri, row) => {
+    rows.forEach((row, ri) => {
       if (ri <= headerRowIndex) return;
-      const cells = $(row).find('td,th').map((_, c) => $(c).text().trim()).get();
+      const cells = cellTexts(row);
       // cells[0]=qty range, cells[1]=spacer, cells[2]=price (or cells[0] and cells[1] if only 2 cols)
       const qtyText  = cells[0];
       const priceText = cells.length >= 3 ? cells[2] : cells[1];
@@ -201,15 +210,16 @@ async function scrapeDBProduct(urlPath) {
       const price = parsePrice(priceText);
       if (qty && price) tiers.push({ min_qty: qty.min, max_qty: qty.max, price_per_tube: price });
     });
-  });
+  }
 
   if (tiers.length === 0) return null;
 
   const image_url = (() => {
-    const src = $('img[src]').filter((_, el) => {
-      const s = $(el).attr('src') || '';
+    const img = findOne(el => {
+      const s = el.name === 'img' && getAttributeValue(el, 'src') || '';
       return s.includes('product') || s.includes('shuttle');
-    }).first().attr('src');
+    }, doc);
+    const src = img && getAttributeValue(img, 'src');
     if (!src) return null;
     return src.startsWith('http') ? src : DB_BASE + src;
   })();
@@ -260,7 +270,7 @@ async function scrapeAll() {
   return result;
 }
 
-module.exports = { scrapeAll, OUTPUT_PATH };
+module.exports = { scrapeAll, OUTPUT_PATH, productLinks, parseDBProduct };
 
 // CLI entry point
 if (require.main === module) {

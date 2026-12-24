@@ -1,0 +1,94 @@
+{
+  "brand-yonex.html": [
+    "/yonex-as-30-feather-badminton-shuttlecocks-speed-78-AA",
+    "/yonex-mavis-300-shuttlecocks-1-tube-of-6-yellow-medium-3A6",
+    "/yonex-mavis-600-nylon-shuttlecocks-1-tube-of-6-yellow-6823",
+    "/yonex-as-20-speed-3-A9",
+    "/yonex-mavis-300-shuttlecocks-1-tube-of-6-mediumwhite-3B5DC",
+    "/yonex-as-30-feather-badminton-shuttlecocks-speed-77-3B5D7",
+    "/yonex-mavis-600-nylon-shuttlecocks-1-tube-of-6-yellowfast-3B5E2",
+    "/yonex-as-40-feather-badminton-shuttlecocks-speed-78-3B5D9",
+    "/yehlex-tournament-badminton-shuttlecocks-speed-78-1D48",
+    "/yehlex-premiership-badminton-shuttlecocks-speed-78-1D47",
+    "/yehlex-championship-badminton-shuttlecocks-speed-78-1D46",
+    "/yehlex-tournament-badminton-shuttlecocks-speed-77-4D5BF",
+    "/yehlex-club-badminton-shuttlecocks-speed-78-5BE4",
+    "/yehlex-premiership-badminton-shuttlecocks-speed-77-4D5BE",
+    "/victor-maxima-gold-feather-shuttlecocks-308B",
+    "/victor-carbonsonic-ncs-pro-hybrid-shuttlecocks-speed-78-4E89C",
+    "/victor-pro-court-badminton-shuttlecocks-1576A",
+    "/babolat-hybrid-shuttlecocks-speed-77-3B5F3",
+    "/yonex-as-30-feather-badminton-shuttlecocks-speed-78-AA",
+    "/yonex-mavis-300-shuttlecocks-1-tube-of-6-yellow-medium-3A6",
+    "/yonex-mavis-600-nylon-shuttlecocks-1-tube-of-6-yellow-6823",
+    "/yonex-as-20-speed-3-A9",
+    "/yonex-mavis-300-shuttlecocks-1-tube-of-6-mediumwhite-3B5DC",
+    "/yonex-as-30-feather-badminton-shuttlecocks-speed-77-3B5D7",
+    "/yonex-mavis-600-nylon-shuttlecocks-1-tube-of-6-yellowfast-3B5E2",
+    "/yonex-as-40-feather-badminton-shuttlecocks-speed-78-3B5D9",
+    "/yehlex-tournament-badminton-shuttlecocks-speed-78-1D48",
+    "/yehlex-premiership-badminton-shuttlecocks-speed-78-1D47",
+    "/yehlex-championship-badminton-shuttlecocks-speed-78-1D46",
+    "/yehlex-tournament-badminton-shuttlecocks-speed-77-4D5BF",
+    "/yehlex-club-badminton-shuttlecocks-speed-78-5BE4",
+    "/yehlex-premiership-badminton-shuttlecocks-speed-77-4D5BE",
+    "/victor-maxima-gold-feather-shuttlecocks-308B",
+    "/victor-carbonsonic-ncs-pro-hybrid-shuttlecocks-speed-78-4E89C",
+    "/victor-pro-court-badminton-shuttlecocks-1576A",
+    "/babolat-hybrid-shuttlecocks-speed-77-3B5F3"
+  ],
+  "product-yonex-as-40.html": {
+    "source": "directbadminton",
+    "source_label": "Direct Badminton",
+    "name": "Yonex AS 40 Feather Badminton Shuttlecocks (Speed 78)",
+    "brand": "Yonex",
+    "url": "https://www.directbadminton.co.uk/yonex-as-40-feather-badminton-shuttlecocks-speed-78-3B5D9",
+    "image_url": "https://www.directbadminton.co.uk/Content/images/badminton/badminton-menu-shuttlecocks.jpg",
+    "single_tube_price": 47.99,
+    "price_tiers": [
+      {
+        "min_qty": 1,
+        "max_qty": 1,
+        "price_per_tube": 47.99
+      },
+      {
+        "min_qty": 2,
+        "max_qty": 4,
+        "price_per_tube": 45.99
+      },
+      {
+        "min_qty": 5,
+        "max_qty": 13,
+        "price_per_tube": 44.99
+      },
+      {
+        "min_qty": 14,
+        "max_qty": 24,
+        "price_per_tube": 43.99
+      },
+      {
+        "min_qty": 25,
+        "max_qty": 49,
+        "price_per_tube": 43.5
+      },
+      {
+        "min_qty": 50,
+        "max_qty": null,
+        "price_per_tube": 42.99
+      },
+      {
+        "min_qty": 100,
+        "max_qty": 199,
+        "price_per_tube": 41.99
+      },
+      {
+        "min_qty": 200,
+        "max_qty": null,
+        "price_per_tube": 41.75
+      }
+    ],
+    "has_volume_pricing": true,
+    "bulk_note": null
+  },
+  "product-yehlex-championship.html": null
+}
