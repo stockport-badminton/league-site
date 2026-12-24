@@ -192,7 +192,8 @@ that does, does not. If the suite fails with `Must use import to load ES Module`
 the flag: Node 24's own `require()` loads ESM unflagged.
 
 Re-sanitising every stored homepage item with 2.17.5 and with 2.18.1 gave identical output
-(6 items, 9 fields, 28 Oct 2026). A future parser major can change what is stripped; do the
+(6 items, 9 fields, 28 Oct 2026), and so did 2.18.1 against 2.19.0 (7 items, 10 fields,
+24 Dec 2026; that bump closed the SMIL `attributeName` XSS advisory). A future parser major can change what is stripped; do the
 same comparison before taking one.
 
 ## Authentication & Authorization
