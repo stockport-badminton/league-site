@@ -33,6 +33,16 @@
 // Note what is NOT on that list: a codec Phase 1 claims to handle. It was there until the
 // bare-CR fix below, at 21 files.
 //
+// SINCE THEN (re-measured over the whole corpus, 24 Dec 2026: 158 files, 144 PDFs + 14
+// .docx). HARD-30 added CCITT, the multi-page-without-text rule and the CamScanner badge;
+// HARD-29 added raw /FlateDecode pixels (two files: a filled card and a blank form).
+// **130 of 158, 82.3%.** What still declines, 28:
+//
+//   sliced scan            19   32-89 image strips (CCITT + Flate-over-DCT), one page cut up
+//   two similar images      5   neither dominates, so choosing one is a guess
+//   no image XObject        3   a typed document, not a photo of a card
+//   4 pages, 8 images       1   a logo and a photo on every page (/FlateDecode); which page?
+//
 // A failed extraction refuses the upload, and it has to: `/sign-s3` accepts jpeg, png,
 // webp and heic only (utils/uploads.js), so there is no path that stores a pdf or a docx.
 // The ones in the bucket predate that check. So "we could not read it, send a photo" is
@@ -219,6 +229,155 @@ function ccittTiff(dict, ccitt) {
   return Buffer.concat([head, ccitt]);
 }
 
+// ── /FlateDecode: raw pixels, deflated (HARD-29) ────────────────────────────
+//
+// Here the stream is not an image file. Inflated, it is the pixel bytes themselves, so
+// `sharp` has to be told the shape: `{ raw: { width, height, channels } }`. Each value
+// comes from the image dictionary, and anything this does not understand declines,
+// because the failure mode of a wrong guess is not an error. A wrong channel count or an
+// ignored predictor gives a perfectly valid jpeg full of static.
+//
+// THE CAP. Inflating is how a small upload becomes an OOM, and raw pixels can declare any
+// dimensions they like. So the size is worked out from /Width × /Height × channels BEFORE
+// inflating, refused past MAX_RAW_PIXEL_BYTES, and is then the inflate's own
+// maxOutputLength. Nothing larger than the declared image is ever allocated. 64MB is a
+// 12-megapixel RGB photo with room to spare, on an instance with 2GiB.
+const MAX_RAW_PIXEL_BYTES = 64 * 1024 * 1024;
+
+const DEVICE_CHANNELS = { DeviceRGB: 3, DeviceGray: 1 };
+
+// The body of object `num gen`, up to `endobj` or its stream, whichever comes first.
+function objectBody(s, num, gen) {
+  const m = new RegExp(`(?:^|[^0-9])${num}\\s+${gen}\\s+obj\\b([^]{0,2000}?)(?:endobj|stream)`).exec(s);
+  return m ? m[1] : null;
+}
+
+// A colour space's channel count, or null. Direct (`/DeviceRGB`), or ICC-based with the
+// profile's /N read from its own object (`[/ICCBased 8 0 R]`), which is how a lot of
+// scanner software writes plain RGB. Or either of those behind one reference
+// (`/ColorSpace 9 0 R`, where object 9 is `[/ICCBased 10 0 R]`): macOS writes an iPhone
+// photo saved as a PDF that way, the one /FlateDecode file the corpus needed it for.
+// CMYK and indexed (palette) images decline: neither is a channel count `sharp`'s raw
+// input can take as it stands.
+function channelsOf(value, s, depth = 0) {
+  const direct = /^\s*\/(\w+)/.exec(value);
+  if (direct) return DEVICE_CHANNELS[direct[1]] || null;
+  const icc = /^\s*\[\s*\/ICCBased\s+(\d+)\s+(\d+)\s+R\s*\]/.exec(value);
+  if (icc) {
+    const body = objectBody(s, icc[1], icc[2]);
+    const n = body && /\/N\s+(\d+)/.exec(body);
+    return n && (n[1] === '1' || n[1] === '3') ? Number(n[1]) : null;
+  }
+  const ref = /^\s*(\d+)\s+(\d+)\s+R\b/.exec(value);
+  if (ref && depth === 0) {
+    const body = objectBody(s, ref[1], ref[2]);
+    return body ? channelsOf(body, s, 1) : null;
+  }
+  return null;
+}
+
+// Undo the PNG predictors (/Predictor 10–15): every row starts with a filter-type byte,
+// and each byte is stored as its difference from a neighbour. Null on a type it does not
+// know, rather than carrying on with a row of noise.
+function unPng(data, rowBytes, bpp, height) {
+  const out = Buffer.alloc(rowBytes * height);
+  let prev = Buffer.alloc(rowBytes);
+  for (let y = 0; y < height; y++) {
+    const at = y * (rowBytes + 1);
+    const type = data[at];
+    const cur = out.subarray(y * rowBytes, (y + 1) * rowBytes);
+    for (let x = 0; x < rowBytes; x++) {
+      const a = x >= bpp ? cur[x - bpp] : 0;
+      const b = prev[x];
+      const c = x >= bpp ? prev[x - bpp] : 0;
+      let v;
+      switch (type) {
+        case 0: v = 0; break;
+        case 1: v = a; break;
+        case 2: v = b; break;
+        case 3: v = (a + b) >> 1; break;
+        case 4: {
+          const p = a + b - c;
+          const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+          v = pa <= pb && pa <= pc ? a : (pb <= pc ? b : c);
+          break;
+        }
+        default: return null;
+      }
+      cur[x] = (data[at + 1 + x] + v) & 0xff;
+    }
+    prev = cur;
+  }
+  return out;
+}
+
+// The TIFF predictor (/Predictor 2) at 8 bits: each byte is its difference from the same
+// channel of the pixel to its left.
+function unTiff(data, rowBytes, bpp, height) {
+  const out = Buffer.from(data);
+  for (let y = 0; y < height; y++) {
+    const row = out.subarray(y * rowBytes, (y + 1) * rowBytes);
+    for (let x = bpp; x < rowBytes; x++) row[x] = (row[x] + row[x - bpp]) & 0xff;
+  }
+  return out;
+}
+
+async function fromFlate(dict, s, stream) {
+  const num = re => { const m = re.exec(dict); return m ? Number(m[1]) : null; };
+  const width = num(/\/Width\s+(\d+)/);
+  const height = num(/\/Height\s+(\d+)/);
+  const bits = num(/\/BitsPerComponent\s+(\d+)/);
+  const cs = /\/ColorSpace([^]{0,80})/.exec(dict);
+  const channels = cs ? channelsOf(cs[1], s) : null;
+  if (!width || !height || bits !== 8 || !channels) return null;
+  // A /Decode array remaps the values (an inverted scan, say) and an image mask is a
+  // stencil, not a picture. Neither has appeared in the corpus; decline both.
+  if (/\/Decode\s*\[/.test(dict) || /\/ImageMask\s+true/.test(dict)) return null;
+
+  let predictor = 1;
+  if (/\/DecodeParms/.test(dict)) {
+    // Only a direct dictionary. An array (one per filter) or a reference is legal and has
+    // not been seen; a guess at either is the static this must never produce.
+    const parms = /\/DecodeParms\s*<<([^<>]*)>>/.exec(dict);
+    if (!parms) return null;
+    const p = key => { const m = new RegExp(`/${key}\\s+(\\d+)`).exec(parms[1]); return m ? Number(m[1]) : null; };
+    predictor = p('Predictor') ?? 1;
+    // The predictor's own idea of the row must be the image's, or the rows misalign.
+    if ((p('Colors') ?? 1) !== channels || (p('BitsPerComponent') ?? 8) !== 8 ||
+        (p('Columns') ?? 1) !== width) {
+      if (predictor !== 1) return null;
+    }
+  }
+  if (predictor !== 1 && predictor !== 2 && !(predictor >= 10 && predictor <= 15)) return null;
+
+  const rowBytes = width * channels;
+  const pixels = rowBytes * height;
+  const expected = predictor >= 10 ? (rowBytes + 1) * height : pixels;
+  if (expected > MAX_RAW_PIXEL_BYTES) return null;
+
+  let data;
+  try {
+    // One byte over, so that "more than the image" is told apart from "exactly the image"
+    // without ever holding more than the cap. Z_SYNC_FLUSH: a stream missing its last
+    // checksum bytes still yields its pixels; the length check below is what decides.
+    data = zlib.inflateSync(stream, { maxOutputLength: expected + 1, finishFlush: zlib.constants.Z_SYNC_FLUSH });
+  } catch (err) {
+    return null;   // corrupt, or larger than the image it claims to be
+  }
+  if (data.length !== expected) return null;
+
+  if (predictor >= 10) data = unPng(data, rowBytes, channels, height);
+  else if (predictor === 2) data = unTiff(data, rowBytes, channels, height);
+  if (!data) return null;
+
+  try {
+    const jpeg = await sharp(data, { raw: { width, height, channels } }).jpeg({ quality: 90 }).toBuffer();
+    return { buffer: jpeg, contentType: 'image/jpeg', extension: 'jpg', source: 'pdf' };
+  } catch (err) {
+    return null;
+  }
+}
+
 // Only the /DCTDecode case, where the bytes between `stream` and `endstream` ARE a
 // complete JPEG file and can be written out untouched.
 //
@@ -270,11 +429,15 @@ async function fromPdf(buffer) {
   const isFlateOverDct = chain.length === 2 &&
     chain[0] === '/FlateDecode' && chain[1] === '/DCTDecode';
   const isCcitt = chain.length === 1 && chain[0] === '/CCITTFaxDecode';
-  if (!isPlainDct && !isFlateOverDct && !isCcitt) return null;
+  const isFlate = chain.length === 1 && chain[0] === '/FlateDecode';
+  if (!isPlainDct && !isFlateOverDct && !isCcitt && !isFlate) return null;
 
   const end = s.indexOf('endstream', streamStart);
   if (end < 0) return null;
   let data = buffer.slice(streamStart, end);
+
+  // Raw pixels: see fromFlate above.
+  if (isFlate) return fromFlate(dict, s, data);
 
   // CCITT: rewrap, do not decode here. See ccittTiff above.
   if (isCcitt) {

@@ -17,6 +17,8 @@
 const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
+const zlib = require('zlib');
+const { flatePattern } = require('../fixtures/flate-pattern');
 const { extractEmbeddedImage, isRefusedArchive, sniff } = require('../../utils/documentImage');
 
 const fixture = n => fs.readFileSync(path.join(__dirname, '..', 'fixtures', n));
@@ -80,10 +82,108 @@ describe('extractEmbeddedImage', () => {
     expect(meta.width).toBe(600);
   });
 
-  // Phase 1 deliberately does not decode raw pixel data — that needs the inflate cap and
-  // predictor handling. It must decline, not guess.
-  it('declines a /FlateDecode pdf rather than guessing', async () => {
-    expect(await extractEmbeddedImage(fixture('scorecard-pdf-flate.pdf'), 'card.pdf')).toBeNull();
+  // ── /FlateDecode: raw pixels (HARD-29) ──
+  //
+  // A predictor or channel mistake makes a valid jpeg full of static, so "an image came
+  // out" proves nothing. The generated shapes carry `flatePattern`, recomputed here and
+  // compared pixel by pixel (jpeg is lossy, so on average, with a bound a misread could
+  // never meet). The real blank form was also checked by eye.
+  async function meanError(got, channels) {
+    const { data, info } = await sharp(got.buffer).raw().toBuffer({ resolveWithObject: true });
+    const want = flatePattern(info.width, info.height, channels);
+    let sum = 0;
+    for (let i = 0, j = 0; j < want.length; i += info.channels, j += channels) {
+      for (let c = 0; c < channels; c++) sum += Math.abs(data[i + c] - want[j + c]);
+    }
+    return sum / want.length;
+  }
+
+  it('reads the real /FlateDecode form: RGB, no predictor', async () => {
+    const got = await extractEmbeddedImage(fixture('scorecard-pdf-flate.pdf'), 'card.pdf');
+    expect(got).toMatchObject({ contentType: 'image/jpeg', extension: 'jpg' });
+    const img = sharp(got.buffer);
+    expect(await img.metadata()).toMatchObject({ width: 652, height: 934 });
+    // The top-left margin is white paper. Misread rows would make it noise.
+    // Cropped to a buffer first: `.extract().stats()` measures the whole image.
+    const crop = await sharp(got.buffer).extract({ left: 0, top: 0, width: 140, height: 40 }).toBuffer();
+    const margin = await sharp(crop).stats();
+    for (const ch of margin.channels) {
+      expect(ch.mean).toBeGreaterThan(245);
+      expect(ch.stdev).toBeLessThan(8);
+    }
+  });
+
+  it.each([
+    ['scorecard-pdf-flate-png-predictor.pdf', 3],
+    ['scorecard-pdf-flate-tiff-predictor.pdf', 3],
+    ['scorecard-pdf-flate-gray-icc.pdf', 1],
+  ])('reads %s pixel for pixel', async (name, channels) => {
+    const got = await extractEmbeddedImage(fixture(name), 'card.pdf');
+    expect(got).toMatchObject({ contentType: 'image/jpeg' });
+    expect(await sharp(got.buffer).metadata()).toMatchObject({ width: 600, height: 400 });
+    expect(await meanError(got, channels)).toBeLessThan(4);
+  });
+
+  // The same file with its dictionary edited. Byte offsets in the xref go stale, which
+  // the extractor never reads.
+  const edited = (name, from, to) => {
+    const s = fixture(name).toString('latin1');
+    if (!s.includes(from)) throw new Error(`${from} not in ${name}`);
+    return Buffer.from(s.replace(from, to), 'latin1');
+  };
+
+  // `/ColorSpace 9 0 R`, object 9 being `[/ICCBased 10 0 R]`: how macOS writes an iPhone
+  // photo saved as a PDF, and the one filled /FlateDecode card in the corpus (Dec 2026).
+  // The real file carries names, so the shape is rebuilt from the greyscale fixture.
+  it('follows a colour space given by reference to an ICC array', async () => {
+    const pdf = edited('scorecard-pdf-flate-gray-icc.pdf', '/ColorSpace [/ICCBased 6 0 R]', '/ColorSpace 7 0 R');
+    const s = pdf.toString('latin1');
+    const at = s.lastIndexOf('xref');
+    const withRef = Buffer.from(s.slice(0, at) + '7 0 obj\n[ /ICCBased 6 0 R ]\nendobj\n' + s.slice(at), 'latin1');
+    const got = await extractEmbeddedImage(withRef, 'card.pdf');
+    expect(got).toMatchObject({ contentType: 'image/jpeg' });
+    expect(await meanError(got, 1)).toBeLessThan(4);
+  });
+
+  it('refuses dimensions over the cap before inflating anything', async () => {
+    const inflate = jest.spyOn(zlib, 'inflateSync');
+    try {
+      const pdf = edited('scorecard-pdf-flate-gray-icc.pdf', '/Width 600 /Height 400', '/Width 9000 /Height 9000');
+      expect(await extractEmbeddedImage(pdf, 'card.pdf')).toBeNull();
+      expect(inflate).not.toHaveBeenCalled();
+    } finally {
+      inflate.mockRestore();
+    }
+  });
+
+  // The bomb: a small stream that inflates far past the image it declares. The inflate
+  // stops at the declared size, so nothing near 70MB is ever held.
+  it('refuses a stream that inflates past its declared image, without holding it', async () => {
+    const bomb = zlib.deflateSync(Buffer.alloc(70 * 1024 * 1024));
+    const s = fixture('scorecard-pdf-flate-gray-icc.pdf').toString('latin1');
+    const start = s.indexOf('stream\n', s.indexOf('/ICCBased')) + 'stream\n'.length;
+    const end = s.indexOf('\nendstream', start);
+    const pdf = Buffer.concat([
+      Buffer.from(s.slice(0, start), 'latin1'), bomb, Buffer.from(s.slice(end), 'latin1'),
+    ]);
+    expect(bomb.length).toBeLessThan(200 * 1024);
+    const inflate = jest.spyOn(zlib, 'inflateSync');
+    try {
+      expect(await extractEmbeddedImage(pdf, 'card.pdf')).toBeNull();
+      expect(inflate.mock.calls[0][1].maxOutputLength).toBe(600 * 400 + 1);
+    } finally {
+      inflate.mockRestore();
+    }
+  });
+
+  it.each([
+    ['a stream shorter than its image', 'scorecard-pdf-flate-gray-icc.pdf', '/Height 400', '/Height 401'],
+    ['predictor columns that disagree with /Width', 'scorecard-pdf-flate-png-predictor.pdf', '/Columns 600', '/Columns 601'],
+    ['a CMYK image', 'scorecard-pdf-flate-tiff-predictor.pdf', '/DeviceRGB', '/DeviceCMYK'],
+    ['an unknown predictor', 'scorecard-pdf-flate-tiff-predictor.pdf', '/Predictor 2', '/Predictor 7'],
+    ['a /Decode array', 'scorecard-pdf-flate.pdf', '/Interpolate false', '/Decode [1 0 1 0 1 0]'],
+  ])('declines %s rather than guessing', async (_, name, from, to) => {
+    expect(await extractEmbeddedImage(edited(name, from, to), 'card.pdf')).toBeNull();
   });
 
   // CamScanner adds a "Scanned with CamScanner" badge as a second image. Refusing every

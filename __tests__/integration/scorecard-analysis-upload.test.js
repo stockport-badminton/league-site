@@ -157,11 +157,12 @@ describe('POST /api/analyse-scorecard -- document scorecards', () => {
     expect(res.status).not.toBe(400);
   });
 
-  // The ~35% Phase 1 does not handle. It must say so plainly rather than 500, and must
-  // point at something that still works.
+  // What extraction does not handle. It must say so plainly rather than 500, and must
+  // point at something that still works. A sliced scan, the commonest shape that still
+  // declines (the raw-pixel form used here until HARD-29 made it readable).
   it('explains itself when the photo cannot be pulled out', async () => {
     const res = await request(app).post('/api/analyse-scorecard')
-      .attach('scorecard', fixture('scorecard-pdf-flate.pdf'), {
+      .attach('scorecard', fixture('scorecard-pdf-dct-sliced.pdf'), {
         filename: 'card.pdf', contentType: 'application/pdf',
       });
     expect(res.status).toBe(400);
@@ -459,6 +460,18 @@ describe('POST /api/convert-scorecard-document', () => {
     expect(() => normalisePhotoUrl(res.body.url)).not.toThrow();
   });
 
+  // Raw pixels (HARD-29): the real blank form, refused here until Dec 2026.
+  it('converts a raw-pixel /FlateDecode pdf and stores it as a jpeg', async () => {
+    const res = await request(app).post('/api/convert-scorecard-document')
+      .attach('scorecard', fixture('scorecard-pdf-flate.pdf'), {
+        filename: 'card.pdf', contentType: 'application/pdf',
+      });
+    expect(res.status).toBe(200);
+    expect(mockS3Puts).toHaveLength(1);
+    expect(mockS3Puts[0].ContentType).toBe('image/jpeg');
+    expect(mockS3Puts[0].Key).toMatch(/^scorecards\/\d{8}\/[0-9a-f-]{36}-card\.jpg$/);
+  });
+
   // THE point of this endpoint. If it ever starts reading the card, the promise the form
   // makes to a captain who chose the non-OCR box is broken, and nothing else would say so.
   it('does not read the card', async () => {
@@ -492,7 +505,7 @@ describe('POST /api/convert-scorecard-document', () => {
 
   it('explains itself for a document it cannot read', async () => {
     const res = await request(app).post('/api/convert-scorecard-document')
-      .attach('scorecard', fixture('scorecard-pdf-flate.pdf'), {
+      .attach('scorecard', fixture('scorecard-pdf-dct-sliced.pdf'), {
         filename: 'card.pdf', contentType: 'application/pdf',
       });
     expect(res.status).toBe(400);

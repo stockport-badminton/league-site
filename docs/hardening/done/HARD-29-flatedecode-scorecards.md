@@ -56,3 +56,35 @@ resource risk that verbatim extraction simply does not have.
 
 - `/CCITTFaxDecode` — HARD-30.
 - Any backfill. Forward-facing only, as with Phase 1.
+
+## Done, 24 Dec 2026
+
+Started over the Christmas break at Neil's request, not on the 2 Nov trigger (a real
+failed upload), which never came.
+
+- **Coverage, over the whole corpus:** every `.pdf` and `.docx` in `badmintontemp`, 158
+  files (144 PDFs, 14 .docx; the 141 of HARD-25 plus 17 since). Before **128 (81.0%)**,
+  after **130 (82.3%)**. None that extracted before stops extracting, and none changes its
+  output. Only two files in the corpus are this shape: one filled card and the blank
+  Tameside form already in `__tests__/fixtures/`. So "about one a season" was right.
+- **Checked by eye:** both. The filled card (a 4032×3024 iPhone photo saved as a PDF
+  by macOS) and the blank form are clean, with no noise, no shear, and the right colours.
+- **The inflate cap:** the size is worked out from `/Width × /Height × channels` (plus a
+  byte a row for PNG predictors) before anything is inflated, refused over 64MB, and is
+  the inflate's own `maxOutputLength` (+1, to tell "more than the image" from "exactly
+  it"). A test feeds a 70MB-of-zeros stream (~70KB deflated) behind a 600×400 dictionary.
+  It declines, and the spy shows the inflate was capped at the declared 240,001 bytes.
+- **A test per shape:** the real blank form (RGB, no predictor), and generated files for
+  the PNG predictors (all five row types), the TIFF predictor, greyscale through
+  `[/ICCBased n 0 R]`, and the colour space behind a reference (`/ColorSpace 9 0 R` →
+  `[/ICCBased 10 0 R]`). That last one is the filled card's shape, which carries names,
+  so it is rebuilt from a generated file. Each is compared pixel by pixel with the pattern
+  it was built from (`__tests__/fixtures/flate-pattern.js`). Breaking the Paeth predictor
+  on purpose moved the mean error from under 4 to 30. Declines are tested too: over the
+  cap, inflates past the image, shorter than the image, predictor columns ≠ width, CMYK,
+  an unknown predictor, a `/Decode` array.
+
+What still declines (28) is in the header of `utils/documentImage.js`. None of it is a
+codec: 19 sliced scans, 5 pairs of similar images, 3 typed documents, and one 4-page PDF
+with a logo and a photo on every page. A package for the last two would be about which
+image a page draws, not decoding. Not opened as a package: 6 files in two years.

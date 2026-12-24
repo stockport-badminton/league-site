@@ -17,8 +17,9 @@
  * cannot tell which by looking.
  *
  * `scorecard-pdf-flate.pdf` is NOT generated — it is a real file, kept because it is a
- * BLANK league form with nothing personal on it, and it is the negative case (raw pixel
- * data, which Phase 1 declines).
+ * BLANK league form with nothing personal on it. It is raw pixel data (/FlateDecode, RGB,
+ * no predictor), which Phase 1 declined and HARD-29 reads; the other raw-pixel shapes
+ * are generated below.
  */
 
 const fs = require('fs');
@@ -135,9 +136,42 @@ function ccittFromTiff(tiff) {
   return { bytes: tiff.subarray(tags[273], tags[273] + tags[279]), width: tags[256], height: tags[257] };
 }
 
+// The raw-pixel fixtures' picture: gradients with a checkerboard over them, so a row
+// shifted by a predictor mistake or a wrong channel count is nowhere near it.
+// __tests__/unit/document-image.test.js recomputes it to compare against.
+const { flatePattern } = require('./flate-pattern');
+
+// The encoder's side of the predictors that utils/documentImage.js undoes.
+function pngFilter(raw, rowBytes, bpp, height) {
+  const out = Buffer.alloc((rowBytes + 1) * height);
+  for (let y = 0; y < height; y++) {
+    const type = y % 5;
+    out[y * (rowBytes + 1)] = type;
+    for (let x = 0; x < rowBytes; x++) {
+      const cur = raw[y * rowBytes + x];
+      const a = x >= bpp ? raw[y * rowBytes + x - bpp] : 0;
+      const b = y > 0 ? raw[(y - 1) * rowBytes + x] : 0;
+      const c = x >= bpp && y > 0 ? raw[(y - 1) * rowBytes + x - bpp] : 0;
+      const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+      const pred = [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : (pb <= pc ? b : c)][type];
+      out[y * (rowBytes + 1) + 1 + x] = (cur - pred) & 0xff;
+    }
+  }
+  return out;
+}
+
+function tiffFilter(raw, rowBytes, bpp, height) {
+  const out = Buffer.alloc(raw.length);
+  for (let i = 0; i < raw.length; i++) {
+    const x = i % rowBytes;
+    out[i] = (raw[i] - (x >= bpp ? raw[i - bpp] : 0)) & 0xff;
+  }
+  return out;
+}
+
 // `extra` adds more /DCTDecode images after the content stream, as objects 6, 7, ... —
 // CamScanner's badge, or the second half of a sliced scan.
-function buildPdf(imageBytes, { filter, reorderKeys, eol, extra = [] }) {
+function buildPdf(imageBytes, { filter, reorderKeys, eol, extra = [], imageTail, iccN }) {
   const EOL = eol || '\n';
   const objects = [];
   const add = body => { objects.push(body); return objects.length; };
@@ -154,12 +188,17 @@ function buildPdf(imageBytes, { filter, reorderKeys, eol, extra = [] }) {
   const dictParts = reorderKeys
     ? ['/Filter ' + filter, '/Type /XObject', '/Subtype /Image']
     : ['/Type /XObject', '/Subtype /Image', '/Filter ' + filter];
+  // `imageTail` replaces the size and colour keys, for the raw-pixel (/FlateDecode)
+  // shapes, whose dictionary has to describe the pixels exactly.
   const imageDict = '<< ' + dictParts.join(' ') +
-    ' /Width 600 /Height 400 /ColorSpace /DeviceRGB /BitsPerComponent 8 ' +
+    (imageTail || ' /Width 600 /Height 400 /ColorSpace /DeviceRGB /BitsPerComponent 8 ') +
     '/Length ' + imageBytes.length + ' >>';
   const image   = add({ dict: imageDict, stream: imageBytes });
   const content = Buffer.from('q 600 0 0 400 0 0 cm /Im0 Do Q');
   add({ dict: '<< /Length ' + content.length + ' >>', stream: content });
+  // An ICC profile object for `/ColorSpace [/ICCBased 6 0 R]`: only its /N is read, so
+  // the profile itself is empty. Object 6, so not with `extra`.
+  if (iccN) add({ dict: '<< /N ' + iccN + ' /Length 0 >>', stream: Buffer.alloc(0) });
   for (const x of extra) {
     add({ dict: '<< /Type /XObject /Subtype /Image /Width ' + x.width + ' /Height ' + x.height +
                 ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length ' + x.bytes.length +
@@ -234,6 +273,33 @@ function buildPdf(imageBytes, { filter, reorderKeys, eol, extra = [] }) {
   const half = await sharp(jpeg).extract({ left: 0, top: 0, width: 600, height: 300 }).jpeg().toBuffer();
   fs.writeFileSync(path.join(OUT, 'scorecard-pdf-dct-sliced.pdf'),
     buildPdf(jpeg, { filter: '/DCTDecode', extra: [{ bytes: half, width: 600, height: 300 }] }));
+
+  // Raw pixels, deflated (HARD-29). The pattern is `flatePattern`, which the test
+  // recomputes, so a predictor or channel mistake shows up as pixels that do not match
+  // rather than passing as "an image came out". Plain RGB with no predictor is covered by
+  // the real blank form, scorecard-pdf-flate.pdf.
+  const W = 600, H = 400;
+  const rgb = flatePattern(W, H, 3);
+  // PNG predictors, every row's filter type cycling through all five.
+  fs.writeFileSync(path.join(OUT, 'scorecard-pdf-flate-png-predictor.pdf'),
+    buildPdf(zlib.deflateSync(pngFilter(rgb, W * 3, 3, H)), {
+      filter: '/FlateDecode',
+      imageTail: ' /Width 600 /Height 400 /ColorSpace /DeviceRGB /BitsPerComponent 8 ' +
+                 '/DecodeParms << /Predictor 15 /Colors 3 /BitsPerComponent 8 /Columns 600 >> ',
+    }));
+  // The TIFF predictor.
+  fs.writeFileSync(path.join(OUT, 'scorecard-pdf-flate-tiff-predictor.pdf'),
+    buildPdf(zlib.deflateSync(tiffFilter(rgb, W * 3, 3, H)), {
+      filter: '/FlateDecode',
+      imageTail: ' /Width 600 /Height 400 /ColorSpace /DeviceRGB /BitsPerComponent 8 ' +
+                 '/DecodeParms << /Predictor 2 /Colors 3 /Columns 600 >> ',
+    }));
+  // Greyscale, with the colour space given as an ICC profile whose /N says one channel.
+  fs.writeFileSync(path.join(OUT, 'scorecard-pdf-flate-gray-icc.pdf'),
+    buildPdf(zlib.deflateSync(flatePattern(W, H, 1)), {
+      filter: '/FlateDecode', iccN: 1,
+      imageTail: ' /Width 600 /Height 400 /ColorSpace [/ICCBased 6 0 R] /BitsPerComponent 8 ',
+    }));
 
   // The office-scanner case. ImageMagick encodes G4; see buildCcittPdf above.
   const { execFileSync } = require('child_process');
